@@ -1,0 +1,151 @@
+---
+layout: null
+permalink: /term/
+sitemap: false
+redirect_from:
+  - /sh/
+  - /tty/
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>daichiyashima@tty0: ~</title>
+  <link rel="icon" href="{{ site.baseurl }}/images/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ site.baseurl }}/assets/css/term.css">
+</head>
+<body data-theme="tokyonight">
+  <div id="app" class="app">
+    <!-- Main Terminal / Editor Stage -->
+    <main id="stage" class="stage">
+      <!-- Shell Pane -->
+      <section id="shell-pane" class="pane shell-pane active" aria-label="Terminal Shell">
+        <div id="shell-output" class="shell-output" role="log" aria-live="polite"></div>
+        <div id="shell-input-row" class="shell-input-row">
+          <span id="shell-prompt" class="shell-prompt"></span>
+          <span id="shell-line-display" class="shell-line-display"></span>
+        </div>
+        <div id="shell-rsearch" class="shell-rsearch hidden">
+          <span class="rsearch-label">(reverse-i-search)`<span id="rsearch-query"></span>': </span>
+          <span id="rsearch-match"></span>
+        </div>
+      </section>
+
+      <!-- Neovim Pane -->
+      <section id="vim-pane" class="pane vim-pane" aria-label="Neovim Editor">
+        <div id="vim-bufferline" class="vim-bufferline"></div>
+        <div class="vim-workspace">
+          <aside id="vim-tree" class="vim-tree hidden" aria-label="File Explorer"></aside>
+          <div id="vim-editor-wrap" class="vim-editor-wrap">
+            <div id="vim-viewport" class="vim-viewport" tabindex="0"></div>
+            <div id="vim-hover" class="vim-hover hidden"></div>
+          </div>
+        </div>
+        <div id="vim-statusline" class="vim-statusline"></div>
+        <div id="vim-cmdline" class="vim-cmdline"></div>
+      </section>
+
+      <!-- Matrix / Easter-egg Canvas Overlay -->
+      <canvas id="fx-canvas" class="fx-canvas hidden"></canvas>
+    </main>
+
+    <!-- Telescope Fuzzy Finder Modal -->
+    <div id="telescope-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Find Files">
+      <div class="telescope-box">
+        <div class="telescope-header">
+          <span class="telescope-title">Telescope · Find Files</span>
+          <span class="telescope-hint">↑↓ move · ⏎ open · esc close</span>
+        </div>
+        <div class="telescope-input-wrap">
+          <span class="telescope-prompt">&gt;</span>
+          <input id="telescope-input" type="text" autocomplete="off" spellcheck="false" placeholder="filter files, papers, symbols...">
+        </div>
+        <div class="telescope-body">
+          <ul id="telescope-results" class="telescope-results"></ul>
+          <pre id="telescope-preview" class="telescope-preview"></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Which-Key / Help Overlay -->
+    <div id="whichkey-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Keybindings">
+      <div class="whichkey-box">
+        <div class="whichkey-header">
+          <span>Neovim Keybindings &amp; Navigation</span>
+          <span class="whichkey-hint">press Esc or ? to close</span>
+        </div>
+        <div id="whichkey-grid" class="whichkey-grid"></div>
+      </div>
+    </div>
+
+    <!-- Mobile Quick Keys -->
+    <div id="mobile-bar" class="mobile-bar" aria-label="Virtual Keys">
+      <button type="button" data-key="Escape">ESC</button>
+      <button type="button" data-seq="gd">gd</button>
+      <button type="button" data-key="i">i</button>
+      <button type="button" data-key=":" >:</button>
+      <button type="button" data-ctrl="o">^O</button>
+      <button type="button" data-key="Tab">Tab</button>
+      <button type="button" data-key="ArrowLeft">←</button>
+      <button type="button" data-key="ArrowDown">↓</button>
+      <button type="button" data-key="ArrowUp">↑</button>
+      <button type="button" data-key="ArrowRight">→</button>
+      <button type="button" data-key="Enter">⏎</button>
+    </div>
+
+    <!-- Hidden mobile/IME keyboard input trap -->
+    <textarea id="mobile-input" class="mobile-input" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-hidden="true"></textarea>
+  </div>
+
+  <!-- Jekyll-injected site data so the virtual FS always stays in sync -->
+  <script id="site-data" type="application/json">
+  {
+    "basePath": {{ site.baseurl | jsonify }},
+    "siteUrl": {{ site.url | jsonify }},
+    "repository": {{ site.repository | jsonify }},
+    "author": {
+      "name": {{ site.author.name | jsonify }},
+      "bio": {{ site.author.bio | jsonify }},
+      "employer": {{ site.author.employer | jsonify }},
+      "location": {{ site.author.location | jsonify }},
+      "email": {{ site.author.email | jsonify }},
+      "github": {{ site.author.github | jsonify }},
+      "twitter": {{ site.author.twitter | jsonify }},
+      "googlescholar": {{ site.author.googlescholar | jsonify }},
+      "orcid": {{ site.author.orcid | jsonify }}
+    },
+    "publications": [
+      {% assign sorted_pubs = site.publications | sort: "date" | reverse %}
+      {% for post in sorted_pubs %}
+      {
+        "slug": {{ post.path | split: "/" | last | remove: ".md" | jsonify }},
+        "title": {{ post.title | strip_html | jsonify }},
+        "authors": {{ post.authors | strip_html | jsonify }},
+        "date": {{ post.date | date: "%Y-%m-%d" | jsonify }},
+        "year": {{ post.date | date: "%Y" | jsonify }},
+        "venue": {{ post.venue | jsonify }},
+        "venue_info": {{ post.venue_info | jsonify }},
+        "selected": {% if post.selected %}true{% else %}false{% endif %},
+        "excerpt": {{ post.excerpt | strip_html | strip | jsonify }},
+        "abstract": {{ post.content | strip_html | strip | jsonify }},
+        "paperurl": {{ post.paperurl | jsonify }},
+        "projecturl": {{ post.projecturl | jsonify }},
+        "codeurl": {{ post.codeurl | jsonify }},
+        "dataseturl": {{ post.dataseturl | jsonify }},
+        "citation": {{ post.citation | jsonify }}
+      }{% unless forloop.last %},{% endunless %}
+      {% endfor %}
+    ]
+  }
+  </script>
+
+  <script src="{{ site.baseurl }}/assets/js/term-vfs.js"></script>
+  <script src="{{ site.baseurl }}/assets/js/term-vim.js"></script>
+  <script src="{{ site.baseurl }}/assets/js/term-shell.js"></script>
+</body>
+</html>

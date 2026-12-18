@@ -76,7 +76,14 @@ layout: compress
       .year-heading { font-size: 1.0em; margin: 1.4em 0 0.3em; font-weight: 600; color: #555; }
       .topbar { font-size: 0.9em; color: #777; margin-bottom: 1.8em; }
       .topbar a { color: #555; }
-      footer.site { margin-top: 3em; padding-top: 1em; border-top: 1px solid #ddd; color: #777; font-size: 0.9em; }
+      footer.site { margin-top: 3em; padding-top: 1em; border-top: 1px solid #ddd; color: #777; font-size: 0.9em; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.5em; }
+      .secret-tty { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.85em; color: #bbb; text-decoration: none; transition: color 0.15s ease; }
+      .secret-tty:visited { color: #bbb; }
+      .secret-tty:hover { color: #111; }
+      .mini-ex { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9999; background: #1a1b26; color: #c0caf5; border-top: 1px solid #292e42; padding: 6px 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; display: none; align-items: center; gap: 6px; }
+      .mini-ex.open { display: flex; }
+      .mini-ex input { flex: 1; background: transparent; border: none; outline: none; color: #c0caf5; font: inherit; }
+      .mini-ex .ex-hint { color: #565f89; font-size: 12px; }
       @media (max-width: 520px) {
         img.avatar { float: none; display: block; margin: 0 0 1em; width: 120px; }
       }
@@ -90,10 +97,66 @@ layout: compress
     {{ content }}
 
     <footer class="site">
-      {% if site.author.github %}<a href="https://github.com/{{ site.author.github }}">GitHub</a> &middot;{% endif %}
-      {% if site.author.twitter %}<a href="https://twitter.com/{{ site.author.twitter }}">Twitter</a> &middot;{% endif %}
-      {% if site.author.orcid %}<a href="{{ site.author.orcid }}">ORCID</a> &middot;{% endif %}
-      &copy; {{ site.time | date: '%Y' }} {{ site.author.name }}
+      <span>
+        {% if site.author.github %}<a href="https://github.com/{{ site.author.github }}">GitHub</a> &middot;{% endif %}
+        {% if site.author.twitter %}<a href="https://twitter.com/{{ site.author.twitter }}">Twitter</a> &middot;{% endif %}
+        {% if site.author.orcid %}<a href="{{ site.author.orcid }}">ORCID</a> &middot;{% endif %}
+        &copy; {{ site.time | date: '%Y' }} {{ site.author.name }}
+      </span>
+      <a class="secret-tty" href="{{ site.baseurl }}/term/" title="~$ (or press :)" aria-label="Terminal mode">~$</a>
     </footer>
+    <div id="mini-ex" class="mini-ex" role="dialog" aria-label="Vim command line">
+      <span>:</span>
+      <input id="mini-ex-in" type="text" autocomplete="off" spellcheck="false" aria-label="Command">
+      <span id="mini-ex-hint" class="ex-hint">term | vim | cv | papers | q</span>
+    </div>
+    <script>
+      (function () {
+        var bar = document.getElementById("mini-ex");
+        var inp = document.getElementById("mini-ex-in");
+        var hint = document.getElementById("mini-ex-hint");
+        var base = {{ site.baseurl | jsonify }};
+        function closeBar() {
+          bar.classList.remove("open");
+          inp.value = "";
+          inp.blur();
+          hint.textContent = "term | vim | cv | papers | q";
+        }
+        document.addEventListener("keydown", function (e) {
+          if (e.metaKey || e.ctrlKey || e.altKey) return;
+          var tag = (e.target && e.target.tagName) || "";
+          if (tag === "INPUT" || tag === "TEXTAREA" || (e.target && e.target.isContentEditable)) return;
+          if (e.key === ":") {
+            e.preventDefault();
+            bar.classList.add("open");
+            inp.value = "";
+            inp.focus();
+          }
+        });
+        inp.addEventListener("keydown", function (e) {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            closeBar();
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            var cmd = inp.value.trim().toLowerCase();
+            if (cmd === "term" || cmd === "sh" || cmd === "tty" || cmd === "shell") {
+              window.location.href = base + "/term/";
+            } else if (cmd === "vim" || cmd === "nvim" || cmd === "vi") {
+              window.location.href = base + "/term/#vim";
+            } else if (cmd === "cv") {
+              window.location.href = base + "/files/cv.pdf";
+            } else if (cmd === "papers" || cmd === "publications") {
+              closeBar();
+              window.location.hash = "#publications";
+            } else if (cmd === "q" || cmd === "q!" || cmd === "quit" || cmd === "") {
+              closeBar();
+            } else {
+              hint.textContent = "E492: try :term, :vim, :cv, :papers, or :q";
+            }
+          }
+        });
+      })();
+    </script>
   </body>
 </html>
