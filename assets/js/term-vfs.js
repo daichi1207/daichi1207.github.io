@@ -54,7 +54,8 @@
     return pub.slug;
   }
 
-  function buildDefaultFiles(data) {
+  function buildDefaultFiles(data, options) {
+    const opts = options || {};
     const a = data.author || {};
     const base = data.basePath || "";
     const pubs = Array.isArray(data.publications) ? data.publications : [];
@@ -117,91 +118,89 @@
     });
 
     files[HOME + "/README.md"] = [
-      `# Daichi Yashima — Terminal Portfolio`,
+      `# Daichi Yashima`,
       ``,
-      `> Ph.D. Student in Computer Science · Keio University`,
-      `> JSPS Research Fellow (DC1) · Robot Learning`,
+      `Ph.D. Student in Computer Science, Keio University`,
+      `Visiting Researcher, Carnegie Mellon University`,
       ``,
-      `Welcome to the secret terminal side of daichi1207.github.io.`,
+      `## Files`,
       ``,
-      `## Quick Navigation  (move cursor with j/k, press gd to open)`,
+      `  about.md`,
+      `  papers/INDEX.md`,
+      `  news.log`,
+      `  cv.md`,
+      `  lab/research.md`,
+      `  lab/experience.md`,
+      `  lab/talks.md`,
+      `  links.toml`,
       ``,
-      `  * about.md                  — Bio, advisors, and research overview`,
-      `  * papers/INDEX.md           — Selected & all publications`,
-      `  * news.log                  — Recent acceptances & milestones`,
-      `  * cv.md                     — Full CV, fellowships, talks, service`,
-      `  * lab/research.md           — Research interests & focus areas`,
-      `  * lab/experience.md         — Research & industry timeline`,
-      `  * lab/talks.md              — Invited talks & paper reading slides`,
-      `  * links.toml                — Email, Scholar, GitHub, Twitter, ORCID`,
-      `  * .config/nvim/init.lua     — Keymaps & Neovim config for this tty`,
+      ...(featuredLines.length
+        ? [`## Selected Publications`, ``, ...featuredLines, ``]
+        : []),
+      `## Links`,
       ``,
-      `## Featured Publications  (press gd to read abstract & links, K to hover)`,
-      ``,
-      ...featuredLines,
-      ``,
-      `## External & Site Routes  (gd / gx opens directly)`,
-      ``,
-      `  - Main Academic Page  :: ${base || ""}/`,
-      `  - CV (PDF)            :: ${base || ""}/files/cv.pdf`,
-      `  - Google Scholar      :: ${a.googlescholar || ""}`,
-      `  - GitHub              :: https://github.com/${a.github || "daichi1207"}`,
-      ``,
-      `## Neovim Quick Reference`,
-      ``,
-      `  Normal:  h/j/k/l  w/b/e  gg/G  0/$  /search  n/N  u/<C-r>`,
-      `  Jump:    gd (go to def)  K (hover)  <C-o>/<C-i> (back/fwd)`,
-      `  Edit:    i/a/o (insert)  dd/dw/yy/p  v/V (visual)  ciw`,
-      `  Tools:   <Space>ff (Telescope)  <Space>e (Tree)  <Space>? (Help)`,
-      `  Ex:      :w  :q (back to zsh)  :colo kanagawa  :set rnu!  :home`,
+      `  - Site     :: ${base || ""}/`,
+      `  - CV       :: ${base || ""}/files/cv.pdf`,
+      `  - Scholar  :: ${a.googlescholar || ""}`,
+      `  - GitHub   :: https://github.com/${a.github || "daichi1207"}`,
       ``,
     ].join("\n");
+
+    const aboutBodyLines =
+      Array.isArray(opts.aboutParagraphs) && opts.aboutParagraphs.length
+        ? opts.aboutParagraphs.flatMap((p) => [wrapText(p, 76), ``])
+        : [
+            `I am a Ph.D. student in Computer Science at Keio University, advised by`,
+            `Prof. Komei Sugiura (https://komeisugiura.jp/index_en.html).`,
+            `I am supported by the JSPS Research Fellowship for Young Scientists (DC1).`,
+            `I started my Ph.D. in April 2026 after completing the Master's program in`,
+            `one year. I am currently a Visiting Researcher at Carnegie Mellon University,`,
+            `hosted by Prof. David Held (https://davheld.github.io/).`,
+            ``,
+            `## Research Focus`,
+            ``,
+            `My research focuses on robot learning, aiming to develop general-purpose`,
+            `policies that can perform complex tasks across diverse real-world`,
+            `environments. I am particularly interested in learning transferable`,
+            `representations that enable data-efficient generalization in robotic`,
+            `manipulation and mobile manipulation.`,
+            ``,
+          ];
 
     files[HOME + "/about.md"] = [
       `# About Daichi Yashima`,
       ``,
-      `I am a Ph.D. student in Computer Science at Keio University, advised by`,
-      `Prof. Komei Sugiura (https://komeisugiura.jp/index_en.html).`,
-      `I am supported by the JSPS Research Fellowship for Young Scientists (DC1).`,
-      `I started my Ph.D. in April 2026 after completing the Master's program in`,
-      `one year. I am currently a Visiting Researcher at Carnegie Mellon University,`,
-      `hosted by Prof. David Held (https://davheld.github.io/).`,
+      ...aboutBodyLines,
+      `## See Also`,
       ``,
-      `## Research Focus`,
-      ``,
-      `My research focuses on robot learning, aiming to develop general-purpose`,
-      `policies that can perform complex tasks across diverse real-world`,
-      `environments. I am particularly interested in learning transferable`,
-      `representations that enable data-efficient generalization in robotic`,
-      `manipulation and mobile manipulation.`,
-      ``,
-      `## See Also  (gd to jump)`,
-      ``,
-      `  -> papers/INDEX.md       (Selected & all publications)`,
-      `  -> lab/research.md       (Deep dive on research themes)`,
-      `  -> lab/experience.md     (CMU, SMILab, AIRoA, HSRTX, LLM-jp, startups)`,
-      `  -> cv.md                 (Full academic & industry CV)`,
-      `  -> links.toml            (Contact & profiles)`,
+      `  -> papers/INDEX.md`,
+      `  -> lab/research.md`,
+      `  -> lab/experience.md`,
+      `  -> cv.md`,
+      `  -> links.toml`,
       ``,
     ].join("\n");
 
-    files[HOME + "/news.log"] = [
-      `# ~/news.log — chronological event stream (press gd on links/papers)`,
-      ``,
-      `[2026-09] ACCEPT  Two papers accepted to ACCV 2026.  -> papers/kobayashiACCV26.md  papers/takagiACCV26.md`,
-      `[2026-09] ACCEPT  Two papers accepted to CoRL 2026.  -> papers/yashimaCoRL26.md  papers/senoCoRL26.md`,
-      `[2026-08] ORAL    Our paper accepted to EMNLP 2026 (Oral).  -> papers/koyamaEMNLP26.md`,
-      `[2026-07] EVENT   Co-organizing LIMIT Workshop at ECCV 2026.  https://eccv2026-limit-workshop.limitlab.xyz/`,
-      `[2026-06] ACCEPT  Our paper accepted to IROS 2026.`,
-      `[2026-06] ACCEPT  Our paper accepted to INTERSPEECH 2026.  -> papers/suzukiInterspeech26.md`,
-      `[2026-04] AWARD   Awarded JSPS Research Fellowship for Young Scientists (DC1).`,
-      `[2026-04] CAREER  Started Ph.D. at Keio University (early graduation from Master's by 1 year).`,
-      `[2026-03] ACCEPT  Our paper accepted to ICPR 2026.  -> papers/yashimaICPR26.md`,
-      `[2026-02] ACCEPT  Papers accepted to CVPR 2026 & CVPR 2026 Findings.  -> papers/yashimaCVPR26.md  papers/amemiyaCVPR26.md`,
-      `[2025-03] ACCEPT  Our paper accepted to IEEE RA-L.  -> papers/yashimaRAL25.md`,
-      `[2025-02] ACCEPT  Our paper accepted to IEEE RA-L.  -> papers/KatsumataRAL25.md`,
-      ``,
-    ].join("\n");
+    files[HOME + "/news.log"] =
+      Array.isArray(opts.newsItems) && opts.newsItems.length
+        ? [`# ~/news.log`, ``, ...opts.newsItems, ``].join("\n")
+        : [
+            `# ~/news.log — chronological event stream`,
+            ``,
+            `[2026-09] ACCEPT  Two papers accepted to ACCV 2026.  -> papers/kobayashiACCV26.md  papers/takagiACCV26.md`,
+            `[2026-09] ACCEPT  Two papers accepted to CoRL 2026.  -> papers/yashimaCoRL26.md  papers/senoCoRL26.md`,
+            `[2026-08] ORAL    Our paper accepted to EMNLP 2026 (Oral).  -> papers/koyamaEMNLP26.md`,
+            `[2026-07] EVENT   Co-organizing LIMIT Workshop at ECCV 2026.  https://eccv2026-limit-workshop.limitlab.xyz/`,
+            `[2026-06] ACCEPT  Our paper accepted to IROS 2026.`,
+            `[2026-06] ACCEPT  Our paper accepted to INTERSPEECH 2026.  -> papers/suzukiInterspeech26.md`,
+            `[2026-04] AWARD   Awarded JSPS Research Fellowship for Young Scientists (DC1).`,
+            `[2026-04] CAREER  Started Ph.D. at Keio University (early graduation from Master's by 1 year).`,
+            `[2026-03] ACCEPT  Our paper accepted to ICPR 2026.  -> papers/yashimaICPR26.md`,
+            `[2026-02] ACCEPT  Papers accepted to CVPR 2026 & CVPR 2026 Findings.  -> papers/yashimaCVPR26.md  papers/amemiyaCVPR26.md`,
+            `[2025-03] ACCEPT  Our paper accepted to IEEE RA-L.  -> papers/yashimaRAL25.md`,
+            `[2025-02] ACCEPT  Our paper accepted to IEEE RA-L.  -> papers/KatsumataRAL25.md`,
+            ``,
+          ].join("\n");
 
     files[HOME + "/cv.md"] = [
       `# Curriculum Vitae — Daichi Yashima`,
@@ -534,7 +533,8 @@
       `map("n", "<C-o>",      "<C-o>",                      { desc = "Jump backward in jumplist" })`,
       `map("n", "<C-i>",      "<C-i>",                      { desc = "Jump forward in jumplist" })`,
       `map("n", "<leader>ff", "<cmd>Telescope find_files<cr>", { desc = "Fuzzy find files & papers" })`,
-      `map("n", "<leader>e",  "<cmd>NvimTreeToggle<cr>",    { desc = "Toggle file tree explorer" })`,
+      `map("n", "-",          "<cmd>Explore<cr>",            { desc = "Open netrw parent directory" })`,
+      `map("n", "<leader>e",  "<cmd>Explore<cr>",            { desc = "Open netrw directory explorer" })`,
       `map("n", "<leader>?",  "<cmd>WhichKey<cr>",          { desc = "Show keybinding cheat sheet" })`,
       `map("n", "]b",         "<cmd>bnext<cr>",             { desc = "Next buffer" })`,
       `map("n", "[b",         "<cmd>bprev<cr>",             { desc = "Previous buffer" })`,
@@ -596,8 +596,18 @@
   function createVFS() {
     const data = loadSiteData();
     const baseState = buildDefaultFiles(data);
+    let activeBase = baseState;
     let files = { ...baseState.files };
     let dirs = new Set(baseState.dirs);
+
+    const gitState = {
+      branch: "master",
+      detached: false,
+      headSha: null,
+      headShort: null,
+      headSubject: null,
+      headDate: null,
+    };
 
     // Load user overlay from localStorage
     function loadOverlay() {
@@ -621,6 +631,7 @@
     }
 
     function saveOverlay() {
+      if (gitState.detached) return;
       try {
         const diffFiles = {};
         for (const [k, v] of Object.entries(files)) {
@@ -762,11 +773,118 @@
     }
 
     function reset() {
+      activeBase = baseState;
       files = { ...baseState.files };
       dirs = new Set(baseState.dirs);
+      gitState.branch = "master";
+      gitState.detached = false;
+      gitState.headSha = null;
+      gitState.headShort = null;
+      gitState.headSubject = null;
+      gitState.headDate = null;
       try {
         localStorage.removeItem(STORAGE_KEY);
       } catch (_) {}
+    }
+
+    function getStatus() {
+      const modified = [];
+      const deleted = [];
+      const untracked = [];
+      for (const k of Object.keys(activeBase.files)) {
+        if (!Object.prototype.hasOwnProperty.call(files, k)) {
+          deleted.push(k);
+        } else if (files[k] !== activeBase.files[k]) {
+          modified.push(k);
+        }
+      }
+      for (const k of Object.keys(files)) {
+        if (!Object.prototype.hasOwnProperty.call(activeBase.files, k)) {
+          untracked.push(k);
+        }
+      }
+      modified.sort();
+      deleted.sort();
+      untracked.sort();
+      return { modified, deleted, untracked };
+    }
+
+    function isDirty() {
+      const st = getStatus();
+      return st.modified.length > 0 || st.deleted.length > 0 || st.untracked.length > 0;
+    }
+
+    function getBaselineFile(absPath) {
+      return Object.prototype.hasOwnProperty.call(activeBase.files, absPath)
+        ? activeBase.files[absPath]
+        : null;
+    }
+
+    function restoreFile(absPath) {
+      if (!Object.prototype.hasOwnProperty.call(activeBase.files, absPath)) {
+        return false;
+      }
+      const parent = parentDir(absPath);
+      if (!isDir(parent)) mkdirp(parent);
+      files[absPath] = activeBase.files[absPath];
+      saveOverlay();
+      return true;
+    }
+
+    function restoreAll() {
+      let count = 0;
+      for (const [k, v] of Object.entries(activeBase.files)) {
+        if (files[k] !== v) {
+          const parent = parentDir(k);
+          if (!isDir(parent)) mkdirp(parent);
+          files[k] = v;
+          count++;
+        }
+      }
+      saveOverlay();
+      return count;
+    }
+
+    function checkoutSnapshot(commitInfo, snapshotPubs, options) {
+      const snapData = {
+        ...data,
+        publications: Array.isArray(snapshotPubs) ? snapshotPubs : data.publications,
+      };
+      activeBase = buildDefaultFiles(snapData, options);
+      files = { ...activeBase.files };
+      dirs = new Set(activeBase.dirs);
+      gitState.branch = null;
+      gitState.detached = true;
+      gitState.headSha = commitInfo.sha;
+      gitState.headShort = commitInfo.sha ? commitInfo.sha.slice(0, 7) : null;
+      gitState.headSubject = commitInfo.subject || "";
+      gitState.headDate = commitInfo.date || "";
+    }
+
+    function checkoutMaster(discardLocal) {
+      activeBase = baseState;
+      files = { ...baseState.files };
+      dirs = new Set(baseState.dirs);
+      gitState.branch = "master";
+      gitState.detached = false;
+      gitState.headSha = null;
+      gitState.headShort = null;
+      gitState.headSubject = null;
+      gitState.headDate = null;
+      if (discardLocal) {
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch (_) {}
+      } else {
+        loadOverlay();
+      }
+    }
+
+    function getBranchLabel() {
+      const name = gitState.detached
+        ? gitState.headShort || "HEAD"
+        : gitState.branch || "master";
+      return isDirty() ? name + "*" : name;
     }
 
     // Smart `gd` target resolver
@@ -819,7 +937,7 @@
         }
 
         // Symbol table lookup
-        const sym = baseState.symbols[c.toLowerCase()];
+        const sym = activeBase.symbols[c.toLowerCase()];
         if (sym) return { ...sym };
 
         return null;
@@ -855,7 +973,7 @@
         // Check words on line against known symbols
         const words = lineText.match(/[@a-zA-Z0-9._-]+/g) || [];
         for (const w of words) {
-          const sym = baseState.symbols[w.toLowerCase()];
+          const sym = activeBase.symbols[w.toLowerCase()];
           if (sym && w.length >= 2) return { ...sym };
         }
       }
@@ -866,7 +984,7 @@
     function getHoverInfo(target) {
       if (!target) return null;
       if (target.type === "file") {
-        const meta = baseState.paperMeta[target.path];
+        const meta = activeBase.paperMeta[target.path];
         if (meta) {
           return {
             title: `${meta.title}`,
@@ -907,6 +1025,7 @@
     return {
       HOME,
       data,
+      gitState,
       normalizePath,
       displayPath,
       relativeFromHome,
@@ -921,9 +1040,19 @@
       listDir,
       listAllFiles,
       reset,
+      getStatus,
+      isDirty,
+      getBaselineFile,
+      restoreFile,
+      restoreAll,
+      checkoutSnapshot,
+      checkoutMaster,
+      getBranchLabel,
       resolveTarget,
       getHoverInfo,
-      paperMeta: baseState.paperMeta,
+      get paperMeta() {
+        return activeBase.paperMeta;
+      },
     };
   }
 

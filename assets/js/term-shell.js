@@ -36,7 +36,8 @@
       "       i a o O      Enter INSERT mode (Esc returns to NORMAL)",
       "       v / V        Character-wise / line-wise VISUAL selection",
       "       Space f f    Telescope fuzzy finder across all files & papers",
-      "       Space e      Toggle NvimTree file explorer",
+      "       - / :Ex      Open netrw directory listing (:Vex / :Sex for split)",
+      "       Ctrl-w       Window splits (v/s split, h/j/k/l/w focus, q/o close)",
       "       Space ?      Show full Which-Key cheat sheet",
       "       :w / :q      Save edits to localStorage / quit back to zsh",
       "       :colo <name> Switch colorscheme (tokyonight, kanagawa, catppuccin,",
@@ -76,15 +77,42 @@
       "       -a     Include hidden dotfiles (such as .zshrc and .secrets/)",
       "       -l     Use a long listing format with permissions and byte sizes",
     ].join("\n"),
+    git: [
+      "GIT(1)                    Read-Only Git Client                    GIT(1)",
+      "",
+      "SYNOPSIS",
+      "       git <command> [<args>]",
+      "",
+      "DESCRIPTION",
+      "       Read-only Git client backed by origin/master on GitHub.",
+      "",
+      "COMMANDS",
+      "       status                  Show branch and local VFS edits",
+      "       log [-n N] [--oneline]  Show commit history from origin/master",
+      "       show [<ref>|<ref:path>] Show commit diff or file at a commit",
+      "       diff [ref1 [ref2]]      Show local VFS diff or remote compare",
+      "       checkout <sha|master>   Time-travel portfolio VFS to a commit",
+      "       restore <file | .>      Revert local VFS edits back to HEAD",
+      "       reset --hard [ref]      Reset working tree to HEAD / master / sha",
+      "       branch [-a]             List local and remote branches",
+      "       remote [-v]             Show remote repository URL",
+      "       ls-tree [<ref>] [path]  List repo tree at a commit",
+      "       fetch / pull            Refresh remote commit cache",
+    ].join("\n"),
   };
+
+  const GIT_SUBCOMMANDS = [
+    "status", "log", "show", "diff", "checkout", "switch", "restore", "reset",
+    "branch", "remote", "rev-parse", "ls-tree", "ls-files", "fetch", "pull", "help",
+  ];
 
   const ALL_COMMANDS = [
     "help", "ls", "ll", "la", "cd", "pwd", "cat", "bat", "head", "tail", "wc",
     "vim", "nvim", "vi", "v", "tree", "grep", "rg", "find", "echo", "touch",
-    "mkdir", "rm", "cp", "mv", "neofetch", "fastfetch", "open", "theme", "crt",
-    "man", "whoami", "hostname", "uname", "date", "uptime", "env", "history",
-    "clear", "reset", "exit", "quit", "home", "sudo", "sl", "cowsay", "fortune",
-    "matrix", "nyancat", "nyan", "papers", "cv",
+    "mkdir", "rm", "cp", "mv", "git", "gs", "neofetch", "fastfetch", "open",
+    "theme", "crt", "man", "whoami", "hostname", "uname", "date", "uptime",
+    "env", "history", "clear", "reset", "exit", "quit", "home", "sudo", "sl",
+    "cowsay", "fortune", "matrix", "nyancat", "nyan", "papers", "cv",
   ];
 
   function escapeHtml(s) {
@@ -148,6 +176,7 @@
       this.rsearchQuery = "";
       this.matrixRunning = false;
       this.slRunning = false;
+      this.busy = false;
 
       // DOM refs
       this.elShellPane = document.getElementById("shell-pane");
@@ -167,6 +196,14 @@
         onExitToShell: () => this.switchToShell(),
         onTheme: (t) => this.applyTheme(t),
         onShellBang: (cmd) => this.execSingleCommandForText(cmd),
+      });
+
+      // Read-only Git engine
+      this.git = new window.TermGit(this.vfs, {
+        onVfsChanged: () => {
+          this.vim.syncBuffersFromVfs();
+          this.renderPromptAndInput();
+        },
       });
 
       this.initTheme();
@@ -256,6 +293,7 @@
 
       // Clickable elements inside shell output
       this.elShellOutput.addEventListener("click", (e) => {
+        if (this.busy) return;
         const el = e.target.closest("[data-cmd]");
         if (el) {
           const cmd = el.dataset.cmd;
@@ -336,31 +374,20 @@
     printWelcome() {
       const html = `
 <div class="sh-banner">
-  <div><span class="c-blue c-bold">daichiyashima@tty0</span> <span class="c-muted">:: daichi1207.github.io · Neovim portfolio shell</span></div>
-  <div class="c-dim">Ph.D. Student · Robot Learning</div>
-  <div style="margin-top:6px;">
-    <span class="c-muted">Quick start:</span>
-    <span class="sh-kbd sh-clickable" data-cmd="vim README.md">vim README.md</span>
-    <span class="sh-kbd sh-clickable" data-cmd="cat about.md">cat about.md</span>
-    <span class="sh-kbd sh-clickable" data-cmd="ls">ls</span>
-    <span class="sh-kbd sh-clickable" data-cmd="neofetch">neofetch</span>
-    <span class="sh-kbd sh-clickable" data-cmd="help">help</span>
-  </div>
-  <div class="c-muted" style="margin-top:4px;font-size:0.92em;">
-    Inside <span class="c-cyan">vim</span>: press <span class="c-yellow">gd</span> on any file/paper/URL to jump, <span class="c-yellow">K</span> to preview, <span class="c-yellow">Ctrl-o</span> to go back, <span class="c-yellow">Space+ff</span> for Telescope.
-  </div>
+  <div><span class="c-blue c-bold">daichiyashima@tty0</span> <span class="c-muted">:: daichi1207.github.io</span></div>
 </div>`;
       this.appendHtml(html);
     }
 
     buildPromptHtml() {
       const disp = this.vfs.displayPath(this.cwd);
+      const branch = this.vfs.getBranchLabel();
       return (
         `<span class="p-user">daichiyashima</span>` +
         `<span class="p-at">@</span>` +
         `<span class="p-host">tty0</span> ` +
         `<span class="p-path">${escapeHtml(disp)}</span> ` +
-        `<span class="p-branch">(main)</span> ` +
+        `<span class="p-branch">(${escapeHtml(branch)})</span> ` +
         `<span class="p-sym">%</span> `
       );
     }
@@ -400,6 +427,7 @@
     handleShellKeyDown(e) {
       // Allow Cmd+C / Cmd+R / Cmd+V
       if (e.metaKey) return;
+      if (this.busy) return;
 
       const k = e.key;
 
@@ -564,6 +592,8 @@
         candidates = ALL_COMMANDS.filter((c) => c.startsWith(word));
       } else if (parts[0] === "theme") {
         candidates = THEMES.filter((t) => t.startsWith(word));
+      } else if (parts[0] === "git" && parts.length === 2) {
+        candidates = GIT_SUBCOMMANDS.filter((s) => s.startsWith(word));
       } else {
         // Path completion
         const slashIdx = word.lastIndexOf("/");
@@ -609,7 +639,8 @@
       }
     }
 
-    submitShellLine() {
+    async submitShellLine() {
+      if (this.busy) return;
       const line = this.input.trim();
       this.appendHtml(this.buildPromptHtml() + escapeHtml(this.input));
       this.input = "";
@@ -620,7 +651,7 @@
           this.history.push(line);
         }
         this.histIdx = this.history.length;
-        this.executePipeline(line);
+        await this.executePipeline(line);
       }
 
       this.renderPromptAndInput();
@@ -631,10 +662,11 @@
       const tokens = tokenizeShell(line);
       if (!tokens.length) return "";
       const res = this.runCommand(tokens[0], tokens.slice(1), null, true);
+      if (res && typeof res.then === "function") return "(async command — run from zsh)";
       return res && res.text ? res.text.split("\n")[0] : "";
     }
 
-    executePipeline(line) {
+    async executePipeline(line) {
       if (/^:\s*\(\s*\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:?$/.test(line.trim())) {
         this.runForkBomb();
         return;
@@ -669,24 +701,47 @@
 
       let stdin = null;
       let lastRes = null;
-      for (let i = 0; i < stages.length; i++) {
-        const [cmd, ...args] = stages[i];
-        const capture = i < stages.length - 1 || !!redirectOp;
-        lastRes = this.runCommand(cmd, args, stdin, capture);
-        if (!lastRes || lastRes.stop) return;
-        stdin = lastRes.text != null ? lastRes.text : "";
-      }
+      let loadingEl = null;
 
-      if (redirectOp && redirectTarget) {
-        const abs = this.vfs.normalizePath(redirectTarget, this.cwd);
-        const existing = redirectOp === ">>" && this.vfs.isFile(abs) ? this.vfs.readFile(abs) + "\n" : "";
-        this.vfs.writeFile(abs, existing + (stdin || ""));
-        return;
-      }
+      try {
+        for (let i = 0; i < stages.length; i++) {
+          const [cmd, ...args] = stages[i];
+          const capture = i < stages.length - 1 || !!redirectOp;
+          let res = this.runCommand(cmd, args, stdin, capture);
+          if (res && typeof res.then === "function") {
+            this.busy = true;
+            this.elShellInputRow.classList.add("hidden");
+            if (!loadingEl) {
+              loadingEl = document.createElement("div");
+              loadingEl.className = "shell-entry shell-line c-muted";
+              loadingEl.textContent = "fetching from origin...";
+              this.elShellOutput.appendChild(loadingEl);
+              this.scrollShellBottom();
+            }
+            res = await res;
+          }
+          lastRes = res;
+          if (!lastRes || lastRes.stop) return;
+          stdin = lastRes.text != null ? lastRes.text : "";
+        }
 
-      if (lastRes) {
-        if (lastRes.html) this.appendHtml(lastRes.html);
-        else if (lastRes.text) this.appendText(lastRes.text, lastRes.cls || "");
+        if (redirectOp && redirectTarget) {
+          const abs = this.vfs.normalizePath(redirectTarget, this.cwd);
+          const existing = redirectOp === ">>" && this.vfs.isFile(abs) ? this.vfs.readFile(abs) + "\n" : "";
+          this.vfs.writeFile(abs, existing + (stdin || ""));
+          return;
+        }
+
+        if (lastRes) {
+          if (lastRes.html) this.appendHtml(lastRes.html);
+          else if (lastRes.text) this.appendText(lastRes.text, lastRes.cls || "");
+        }
+      } finally {
+        if (loadingEl) loadingEl.remove();
+        if (this.busy) {
+          this.busy = false;
+          if (!this.slRunning) this.elShellInputRow.classList.remove("hidden");
+        }
       }
     }
 
@@ -701,6 +756,7 @@
       else if (cmd === "fastfetch") { cmd = "neofetch"; }
       else if (cmd === "papers") { cmd = "vim"; args = ["~/papers/INDEX.md"]; }
       else if (cmd === "cv") { cmd = "vim"; args = ["~/cv.md"]; }
+      else if (cmd === "gs") { cmd = "git"; args = ["status", ...args]; }
       else if (cmd === "back") { cmd = "exit"; }
 
       switch (cmd) {
@@ -742,6 +798,8 @@
           return this.cmdCpMv(args, false);
         case "mv":
           return this.cmdCpMv(args, true);
+        case "git":
+          return this.git.exec(args, this.cwd, capture);
         case "neofetch":
           return this.cmdNeofetch();
         case "open":
@@ -791,6 +849,7 @@
           return { text: "" };
         case "reset":
           this.vfs.reset();
+          this.vim.syncBuffersFromVfs();
           this.cwd = this.vfs.HOME;
           return { text: "Virtual filesystem restored to factory defaults.", cls: "c-green" };
         case "exit":
@@ -840,6 +899,11 @@
 <div class="shell-line">  <span class="c-cyan sh-clickable" data-cmd="grep CoRL papers">grep &lt;pat&gt; [path]</span>   search across files (pipes supported: <span class="c-dim">cat news.log | grep 2026</span>)</div>
 <div class="shell-line">  <span class="c-cyan sh-clickable" data-cmd="find ~">find [path]</span>         find files in virtual filesystem</div>
 <div class="shell-line">  <span class="c-cyan">touch / mkdir / rm</span>  create or remove files (persists in localStorage; <span class="c-dim">reset</span> restores)</div>
+<div class="shell-line" style="margin-top:6px;"><span class="c-yellow c-bold">Git (read-only · origin/master)</span></div>
+<div class="shell-line">  <span class="c-cyan sh-clickable" data-cmd="git status">git status</span>          branch &amp; local edits &nbsp;·&nbsp; <span class="c-cyan sh-clickable" data-cmd="git log --oneline -n 10">git log</span>  remote commits</div>
+<div class="shell-line">  <span class="c-cyan sh-clickable" data-cmd="git show HEAD">git show &lt;ref&gt;</span>      inspect commit/file &nbsp;·&nbsp; <span class="c-cyan sh-clickable" data-cmd="git diff">git diff</span>  local or remote diff</div>
+<div class="shell-line">  <span class="c-cyan">git checkout &lt;sha&gt;</span>  time-travel VFS to commit (<span class="c-dim">git checkout master</span> returns)</div>
+<div class="shell-line">  <span class="c-cyan">git restore &lt;file&gt;</span>  discard local edits (<span class="c-dim">git reset --hard</span> resets all)</div>
 <div class="shell-line" style="margin-top:6px;"><span class="c-purple c-bold">Neovim Emulator</span></div>
 <div class="shell-line">  <span class="c-cyan sh-clickable" data-cmd="vim README.md">vim [file]</span>          open Neovim</div>
 <div class="shell-line">  <span class="c-cyan sh-clickable" data-cmd="papers">papers</span>              jump straight into <span class="c-dim">nvim ~/papers/INDEX.md</span></div>
@@ -891,7 +955,7 @@
             e.type === "dir"
               ? `cd ${this.vfs.displayPath(e.path)}`
               : `vim ${this.vfs.displayPath(e.path)}`;
-          return `<div class="shell-line"><span class="c-muted">${perm}  daichiyashima staff ${sz} 2026</span>  <span class="${color} sh-clickable" data-cmd="${escapeHtml(clickCmd)}">${escapeHtml(e.name + (e.type === "dir" ? "/" : ""))}</span></div>`;
+          return `<div class="shell-line"><span class="c-muted">${perm}  guest users ${sz} 2026</span>  <span class="${color} sh-clickable" data-cmd="${escapeHtml(clickCmd)}">${escapeHtml(e.name + (e.type === "dir" ? "/" : ""))}</span></div>`;
         });
         return { html: rows.join("") };
       }
@@ -1026,13 +1090,7 @@
     cmdVim(args) {
       let target = null;
       if (args.length) {
-        const abs = this.vfs.normalizePath(args[0], this.cwd);
-        if (this.vfs.isDir(abs)) {
-          this.switchToVim(this.vfs.HOME + "/README.md");
-          if (!this.vim.treeOpen) this.vim.toggleTree();
-          return { stop: true };
-        }
-        target = abs;
+        target = this.vfs.normalizePath(args[0], this.cwd);
       }
       this.switchToVim(target);
       return { stop: true };

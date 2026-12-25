@@ -2,7 +2,7 @@
    Neovim-Inspired Modal Editor Engine (term-vim.js)
    Supports Normal / Insert / Visual / V-Line / Command / Replace modes,
    counts, motions, operators, text objects, undo/redo, jump list (C-o/C-i),
-   LSP-style gd (go-to-definition) & K (hover), Telescope, NvimTree, WhichKey.
+   split windows (Ctrl-w), netrw directory explorer, LSP-style gd & K, Telescope.
    ========================================================================== */
 
 (function () {
@@ -15,16 +15,27 @@
     `*neovim-help.txt*    Daichi Yashima Terminal Portfolio — Vim Quick Reference`,
     `================================================================================`,
     ``,
-    `1. JUMPING & NAVIGATION (LSP-STYLE)`,
+    `1. JUMPING, NETRW & WINDOWS`,
     `   gd  /  gf  /  <C-]>   Go to definition: open file, paper, or URL under cursor`,
     `   gx                    Open URL under cursor in a new browser tab`,
     `   K                     Hover preview for paper abstract or target file`,
-    `   <C-o>                 Jump backward in jumplist`,
-    `   <C-i>                 Jump forward in jumplist`,
+    `   <C-o> / <C-i>         Jump backward / forward in jumplist`,
+    `   -  /  <Space>e / :Ex  Open netrw directory explorer (in-buffer, no sidebar)`,
+    `   :Vex / :Sex           Open netrw in vertical / horizontal split`,
+    `   <C-w>v / <C-w>s       Vertical (:vsp) / horizontal (:sp) split`,
+    `   <C-w>h/j/k/l          Move focus left / down / up / right between splits`,
+    `   <C-w>w / <C-w>W       Cycle next / previous split window`,
+    `   <C-w>q / <C-w>o       Close current window / close all other windows (:only)`,
+    `   <C-w>x / <C-w>p       Swap with next window / jump to previous window`,
     `   <Space>ff / <C-p>     Telescope fuzzy finder across all files & papers`,
-    `   <Space>e  / :Ex       Toggle file explorer sidebar`,
     `   <Space>?  / g?        Toggle Which-Key cheat sheet`,
     `   ]b / [b / gt / gT     Next / previous open buffer`,
+    ``,
+    `   Inside netrw:`,
+    `   <CR> / gd             Open file or enter directory`,
+    `   -                     Go up to parent directory`,
+    `   v / o                 Open entry in vertical / horizontal split`,
+    `   gh                    Toggle hidden dotfiles`,
     ``,
     `2. MOTIONS`,
     `   h j k l               Left, down, up, right (supports counts: 5j, 3w)`,
@@ -51,39 +62,38 @@
     `   /pattern  ?pattern    Search forward / backward (n / N next / prev)`,
     `   *  #                  Search word under cursor forward / backward`,
     `   :w [file]             Save edits (persists in browser localStorage!)`,
-    `   :q  :q!  :wq  :x      Quit back to zsh shell (or close buffer)`,
-    `   :e <file>             Open file (supports Tab completion)`,
+    `   :q  :q!  :qa  :wq     Close window / quit back to zsh`,
+    `   :e <file|dir>         Open file or netrw directory`,
+    `   :vsp / :sp [file]     Vertical / horizontal split`,
     `   :%s/old/new/g         Substitute across entire buffer`,
     `   :colo <theme>         Switch colorscheme (tokyonight, kanagawa, catppuccin,`,
     `                         gruvbox, nord, amber)`,
     `   :set rnu! / wrap! / crt!   Toggle relative numbers, line wrap, CRT glow`,
     `   :home                 Return to main academic site`,
     ``,
-    `Try pressing gd on README.md or papers/INDEX.md, or :q to return to zsh.`,
-    ``,
   ].join("\n");
 
   const WHICHKEY_GROUPS = [
     {
-      title: "Jump & Explore",
+      title: "Jump & Netrw",
       items: [
         ["gd / gf", "Go to file, paper, or URL"],
         ["K", "Hover preview abstract/file"],
+        ["- / :Ex", "Open netrw dir listing"],
         ["Ctrl-o / Ctrl-i", "Jumplist back / forward"],
         ["Space f f", "Telescope fuzzy finder"],
-        ["Space e", "Toggle file tree (:Ex)"],
         ["]b / [b", "Next / prev buffer"],
       ],
     },
     {
-      title: "Motions",
+      title: "Windows (Ctrl-w)",
       items: [
-        ["h j k l", "Move (prefix with count: 5j)"],
-        ["w b e", "Word motions"],
-        ["0 ^ $", "Line start / first / end"],
-        ["gg / G", "Top / bottom of file"],
-        ["f<c> / ;", "Find char on line / repeat"],
-        ["/pat · n N", "Search · next / prev"],
+        ["Ctrl-w v / s", "Vertical / horizontal split"],
+        ["Ctrl-w h j k l", "Move focus across splits"],
+        ["Ctrl-w w / p", "Next / previous window"],
+        ["Ctrl-w q / o", "Close split / only (:only)"],
+        ["Ctrl-w x", "Swap split with next"],
+        [":Vex / :Sex", "Split netrw explorer"],
       ],
     },
     {
@@ -100,8 +110,8 @@
     {
       title: "Commands & Themes",
       items: [
-        [":w / :q / :wq", "Write / quit to zsh"],
-        [":e <file>", "Open file (Tab completes)"],
+        [":w / :q / :wq", "Write / close window"],
+        [":e <file|dir>", "Open file or netrw dir"],
         [":colo <name>", "Switch theme (6 themes)"],
         [":set crt!", "Toggle CRT scanlines"],
         [":help", "Full help buffer"],
@@ -227,6 +237,17 @@
         const commentIdx = line.indexOf("--");
         if (commentIdx >= 0) paint(commentIdx, n, "tok-comment");
       }
+    } else if (filetype === "netrw") {
+      if (line.startsWith('"')) {
+        paint(0, n, "tok-comment");
+      } else if (line.endsWith("/")) {
+        paint(0, n, "tok-h1");
+      } else if (line.startsWith(".")) {
+        paint(0, n, "tok-key");
+      } else {
+        paint(0, n, "tok-ref");
+      }
+      return cls;
     } else if (filetype === "sh") {
       if (/^\s*#/.test(line)) {
         paint(0, n, "tok-comment");
@@ -274,7 +295,6 @@
       // DOM elements
       this.elPane = document.getElementById("vim-pane");
       this.elBufferline = document.getElementById("vim-bufferline");
-      this.elTree = document.getElementById("vim-tree");
       this.elViewport = document.getElementById("vim-viewport");
       this.elHover = document.getElementById("vim-hover");
       this.elStatusline = document.getElementById("vim-statusline");
@@ -292,10 +312,15 @@
       this.active = false;
       this.buffers = [];
       this.activeBufIdx = -1;
+      this.winRoot = null;
+      this.activeWinId = null;
+      this.prevWinId = null;
+      this._nextWinId = 1;
+      this.netrwShowHidden = true;
       this.mode = "NORMAL"; // NORMAL | INSERT | VISUAL | V-LINE | COMMAND | REPLACE
       this.countStr = "";
       this.operator = ""; // d | c | y | > | <
-      this.pendingPrefix = ""; // g | f | F | t | T | r | z | space | [ | ] | i | a
+      this.pendingPrefix = ""; // g | f | F | t | T | r | z | space | [ | ] | i | a | C-w
       this.lastFind = null; // { type: 'f'|'F'|'t'|'T', ch }
 
       // Visual anchor
@@ -326,13 +351,7 @@
         crt: false,
       };
 
-      // Tree & Modals state
-      this.treeOpen = false;
-      this.treeFocused = false;
-      this.treeItems = [];
-      this.treeIdx = 0;
-      this.treeExpanded = new Set([this.vfs.HOME, this.vfs.HOME + "/papers", this.vfs.HOME + "/lab"]);
-
+      // Modals state
       this.telescopeOpen = false;
       this.telescopeItems = [];
       this.telescopeIdx = 0;
@@ -356,13 +375,22 @@
     }
 
     bindEvents() {
-      // Click inside editor moves cursor; double-click triggers gd on link
+      // Click inside any split window focuses it and moves cursor; double-click triggers gd/netrw open
       this.elViewport.addEventListener("mousedown", (e) => {
         if (!this.active) return;
-        this.treeFocused = false;
         this.hideHover();
+        const winEl = e.target.closest(".vim-win[data-win-id]");
+        if (winEl) {
+          const clickedId = parseInt(winEl.dataset.winId, 10);
+          if (!Number.isNaN(clickedId) && clickedId !== this.activeWinId) {
+            this.focusWindow(clickedId);
+          }
+        }
         const lineEl = e.target.closest(".vim-line[data-row]");
-        if (!lineEl) return;
+        if (!lineEl) {
+          this.render();
+          return;
+        }
         const row = parseInt(lineEl.dataset.row, 10);
         const buf = this.curBuf();
         if (!buf || Number.isNaN(row)) return;
@@ -381,11 +409,17 @@
           buf.col = this.clamp(estCol, 0, maxCol);
           buf.desiredCol = buf.col;
         }
+        this.syncActiveWinCursorFromBuf();
         this.render();
       });
 
       this.elViewport.addEventListener("dblclick", (e) => {
         if (!this.active || this.mode !== "NORMAL") return;
+        const buf = this.curBuf();
+        if (buf && buf.isNetrw) {
+          this.activateNetrwLine("current");
+          return;
+        }
         if (e.target.closest(".tok-ref, .tok-url")) {
           this.execGotoDefinition(false);
         }
@@ -430,7 +464,329 @@
     }
 
     curBuf() {
+      const w = this.activeWin();
+      if (w && this.buffers[w.bufIdx]) {
+        this.activeBufIdx = w.bufIdx;
+        return this.buffers[w.bufIdx];
+      }
       return this.buffers[this.activeBufIdx] || null;
+    }
+
+    // ---- Split Window Tree Management ----
+    getAllWindows(node) {
+      const root = node === undefined ? this.winRoot : node;
+      if (!root) return [];
+      if (root.type === "win") return [root];
+      const out = [];
+      for (const ch of root.children) {
+        out.push(...this.getAllWindows(ch));
+      }
+      return out;
+    }
+
+    activeWin() {
+      const wins = this.getAllWindows();
+      if (!wins.length) return null;
+      const found = wins.find((w) => w.id === this.activeWinId);
+      if (found) return found;
+      this.activeWinId = wins[0].id;
+      return wins[0];
+    }
+
+    syncActiveWinCursorFromBuf() {
+      const w = this.activeWin();
+      const buf = w && this.buffers[w.bufIdx];
+      if (!w || !buf) return;
+      w.row = buf.row;
+      w.col = buf.col;
+      w.desiredCol = buf.desiredCol;
+    }
+
+    attachBufToActiveWin(bufIdx) {
+      const buf = this.buffers[bufIdx];
+      if (!buf) return;
+      this.activeBufIdx = bufIdx;
+      if (!this.winRoot) {
+        const w = {
+          type: "win",
+          id: this._nextWinId++,
+          bufIdx,
+          row: buf.row,
+          col: buf.col,
+          desiredCol: buf.desiredCol,
+          scrollTop: 0,
+        };
+        this.winRoot = w;
+        this.activeWinId = w.id;
+      } else {
+        const w = this.activeWin();
+        w.bufIdx = bufIdx;
+        w.row = buf.row;
+        w.col = buf.col;
+        w.desiredCol = buf.desiredCol;
+      }
+    }
+
+    saveAllWindowScrolls() {
+      if (!this.elViewport) return;
+      const winMap = new Map(this.getAllWindows().map((w) => [w.id, w]));
+      this.elViewport.querySelectorAll(".vim-win[data-win-id]").forEach((el) => {
+        const id = parseInt(el.dataset.winId, 10);
+        const body = el.querySelector(".vim-win-body");
+        const w = winMap.get(id);
+        if (w && body) w.scrollTop = body.scrollTop;
+      });
+    }
+
+    focusWindow(winId) {
+      const wins = this.getAllWindows();
+      const target = wins.find((w) => w.id === winId);
+      if (!target) return;
+      this.syncActiveWinCursorFromBuf();
+      this.saveAllWindowScrolls();
+      if (this.activeWinId && this.activeWinId !== winId) {
+        this.prevWinId = this.activeWinId;
+      }
+      this.activeWinId = target.id;
+      this.activeBufIdx = target.bufIdx;
+      const buf = this.buffers[target.bufIdx];
+      if (buf) {
+        buf.row = this.clamp(target.row, 0, Math.max(0, buf.lines.length - 1));
+        buf.col = this.clamp(target.col, 0, Math.max(0, (buf.lines[buf.row] || "").length - 1));
+        buf.desiredCol = target.desiredCol || buf.col;
+      }
+      this.mode = "NORMAL";
+      this.visualAnchor = null;
+      this.clearPending();
+      this.recomputeSearchMatches();
+      this.render();
+    }
+
+    splitWindow(dir, targetPath) {
+      this.syncActiveWinCursorFromBuf();
+      this.saveAllWindowScrolls();
+      const curW = this.activeWin();
+      if (!curW) return;
+
+      const newWin = {
+        type: "win",
+        id: this._nextWinId++,
+        bufIdx: curW.bufIdx,
+        row: curW.row,
+        col: curW.col,
+        desiredCol: curW.desiredCol,
+        scrollTop: curW.scrollTop,
+      };
+
+      const insertInto = (node) => {
+        if (node.type === "win") {
+          if (node.id === curW.id) {
+            return { type: "split", dir, children: [node, newWin] };
+          }
+          return node;
+        }
+        const directIdx = node.children.findIndex(
+          (ch) => ch.type === "win" && ch.id === curW.id
+        );
+        if (directIdx >= 0 && node.dir === dir) {
+          const nextChildren = [...node.children];
+          nextChildren.splice(directIdx + 1, 0, newWin);
+          return { ...node, children: nextChildren };
+        }
+        return { ...node, children: node.children.map(insertInto) };
+      };
+
+      this.winRoot = insertInto(this.winRoot);
+      this.prevWinId = curW.id;
+      this.activeWinId = newWin.id;
+      this.activeBufIdx = newWin.bufIdx;
+
+      if (targetPath) {
+        this.openFile(targetPath);
+      } else {
+        this.render();
+      }
+    }
+
+    closeWindow(winId, force) {
+      const wins = this.getAllWindows();
+      if (wins.length <= 1) {
+        this.quitBuffer(force, true);
+        return;
+      }
+
+      const idToClose = winId || this.activeWinId;
+      const idxInList = wins.findIndex((w) => w.id === idToClose);
+      this.saveAllWindowScrolls();
+
+      const removeFrom = (node) => {
+        if (!node) return null;
+        if (node.type === "win") {
+          return node.id === idToClose ? null : node;
+        }
+        const nextChildren = node.children.map(removeFrom).filter(Boolean);
+        if (nextChildren.length === 0) return null;
+        if (nextChildren.length === 1) return nextChildren[0];
+        return { ...node, children: nextChildren };
+      };
+
+      this.winRoot = removeFrom(this.winRoot);
+      const remaining = this.getAllWindows();
+      if (!remaining.length) {
+        this.quitBuffer(force, true);
+        return;
+      }
+
+      const nextWin =
+        remaining.find((w) => w.id === this.prevWinId) ||
+        remaining[Math.min(Math.max(0, idxInList - 1), remaining.length - 1)] ||
+        remaining[0];
+      this.activeWinId = nextWin.id;
+      this.activeBufIdx = nextWin.bufIdx;
+      const buf = this.buffers[nextWin.bufIdx];
+      if (buf) {
+        buf.row = this.clamp(nextWin.row, 0, Math.max(0, buf.lines.length - 1));
+        buf.col = this.clamp(nextWin.col, 0, Math.max(0, (buf.lines[buf.row] || "").length - 1));
+      }
+      this.recomputeSearchMatches();
+      this.render();
+    }
+
+    onlyWindow() {
+      const curW = this.activeWin();
+      if (!curW) return;
+      this.syncActiveWinCursorFromBuf();
+      this.saveAllWindowScrolls();
+      this.winRoot = curW;
+      this.prevWinId = null;
+      this.setMessage(":only — closed other windows", "is-muted");
+      this.render();
+    }
+
+    cycleWindow(delta) {
+      const wins = this.getAllWindows();
+      if (wins.length <= 1) return;
+      const idx = wins.findIndex((w) => w.id === this.activeWinId);
+      const next = wins[(idx + delta + wins.length) % wins.length];
+      if (next) this.focusWindow(next.id);
+    }
+
+    swapWindowNext() {
+      const wins = this.getAllWindows();
+      if (wins.length <= 1) return;
+      this.syncActiveWinCursorFromBuf();
+      const idx = wins.findIndex((w) => w.id === this.activeWinId);
+      const cur = wins[idx];
+      const nxt = wins[(idx + 1) % wins.length];
+      const tmp = { bufIdx: cur.bufIdx, row: cur.row, col: cur.col, desiredCol: cur.desiredCol, scrollTop: cur.scrollTop };
+      cur.bufIdx = nxt.bufIdx;
+      cur.row = nxt.row;
+      cur.col = nxt.col;
+      cur.desiredCol = nxt.desiredCol;
+      cur.scrollTop = nxt.scrollTop;
+      nxt.bufIdx = tmp.bufIdx;
+      nxt.row = tmp.row;
+      nxt.col = tmp.col;
+      nxt.desiredCol = tmp.desiredCol;
+      nxt.scrollTop = tmp.scrollTop;
+      this.focusWindow(cur.id);
+    }
+
+    moveWindowFocus(dir) {
+      const wins = this.getAllWindows();
+      if (wins.length <= 1) return;
+      const curEl = this.elViewport.querySelector(`.vim-win[data-win-id="${this.activeWinId}"]`);
+      if (!curEl) {
+        this.cycleWindow(dir === "h" || dir === "k" ? -1 : 1);
+        return;
+      }
+      const curRect = curEl.getBoundingClientRect();
+      const curCx = (curRect.left + curRect.right) / 2;
+      const curCy = (curRect.top + curRect.bottom) / 2;
+
+      let bestId = null;
+      let bestScore = Infinity;
+
+      this.elViewport.querySelectorAll(".vim-win[data-win-id]").forEach((el) => {
+        const id = parseInt(el.dataset.winId, 10);
+        if (id === this.activeWinId) return;
+        const r = el.getBoundingClientRect();
+        const cx = (r.left + r.right) / 2;
+        const cy = (r.top + r.bottom) / 2;
+
+        let primaryDist = Infinity;
+        let overlap = 0;
+
+        if (dir === "h") {
+          if (r.right <= curRect.left + 6) {
+            primaryDist = curRect.left - r.right;
+            overlap = Math.max(0, Math.min(curRect.bottom, r.bottom) - Math.max(curRect.top, r.top));
+          }
+        } else if (dir === "l") {
+          if (r.left >= curRect.right - 6) {
+            primaryDist = r.left - curRect.right;
+            overlap = Math.max(0, Math.min(curRect.bottom, r.bottom) - Math.max(curRect.top, r.top));
+          }
+        } else if (dir === "k") {
+          if (r.bottom <= curRect.top + 6) {
+            primaryDist = curRect.top - r.bottom;
+            overlap = Math.max(0, Math.min(curRect.right, r.right) - Math.max(curRect.left, r.left));
+          }
+        } else if (dir === "j") {
+          if (r.top >= curRect.bottom - 6) {
+            primaryDist = r.top - curRect.bottom;
+            overlap = Math.max(0, Math.min(curRect.right, r.right) - Math.max(curRect.left, r.left));
+          }
+        }
+
+        if (primaryDist < Infinity) {
+          const perpDist = dir === "h" || dir === "l" ? Math.abs(cy - curCy) : Math.abs(cx - curCx);
+          const score = primaryDist * 10 + (overlap > 0 ? perpDist * 0.1 : perpDist + 10000);
+          if (score < bestScore) {
+            bestScore = score;
+            bestId = id;
+          }
+        }
+      });
+
+      if (bestId !== null) {
+        this.focusWindow(bestId);
+      }
+    }
+
+    handleWinCmd(k) {
+      if (k === "h" || k === "ArrowLeft") {
+        this.moveWindowFocus("h");
+      } else if (k === "j" || k === "ArrowDown") {
+        this.moveWindowFocus("j");
+      } else if (k === "k" || k === "ArrowUp") {
+        this.moveWindowFocus("k");
+      } else if (k === "l" || k === "ArrowRight") {
+        this.moveWindowFocus("l");
+      } else if (k === "w") {
+        this.cycleWindow(1);
+      } else if (k === "W") {
+        this.cycleWindow(-1);
+      } else if (k === "p") {
+        if (this.prevWinId) this.focusWindow(this.prevWinId);
+      } else if (k === "v") {
+        this.splitWindow("v");
+      } else if (k === "s") {
+        this.splitWindow("h");
+      } else if (k === "n") {
+        this.splitWindow("h", this.vfs.HOME + "/scratch.txt");
+      } else if (k === "q" || k === "c") {
+        this.closeWindow(this.activeWinId, false);
+      } else if (k === "o") {
+        this.onlyWindow();
+      } else if (k === "x") {
+        this.swapWindowNext();
+      } else if (k === "=") {
+        this.setMessage("Windows equalized", "is-muted");
+        this.render();
+      } else {
+        this.render();
+      }
     }
 
     setMessage(text, type) {
@@ -450,10 +806,6 @@
       } else {
         this.render();
       }
-      this.setMessage(
-        `-- NORMAL --  gd: jump to file/URL · K: hover · Space+ff: find · :q: zsh`,
-        "is-muted"
-      );
       this.render();
     }
 
@@ -465,15 +817,241 @@
       this.elPane.classList.remove("active");
     }
 
+    syncBuffersFromVfs() {
+      const oldToNew = new Map();
+      const kept = [];
+      for (let i = 0; i < this.buffers.length; i++) {
+        const buf = this.buffers[i];
+        if (buf.path === "[Help]") {
+          oldToNew.set(i, kept.length);
+          kept.push(buf);
+          continue;
+        }
+        if (buf.isNetrw) {
+          if (this.vfs.isDir(buf.netrwDir)) {
+            this.populateNetrwBuffer(buf, buf.netrwDir);
+            buf.row = this.clamp(buf.row, 0, buf.lines.length - 1);
+            buf.col = 0;
+            oldToNew.set(i, kept.length);
+            kept.push(buf);
+          }
+          continue;
+        }
+        if (this.vfs.isFile(buf.path)) {
+          const raw = this.vfs.readFile(buf.path) || "";
+          buf.lines = raw === "" ? [""] : raw.replace(/\r\n/g, "\n").split("\n");
+          buf.row = this.clamp(buf.row, 0, buf.lines.length - 1);
+          buf.col = this.clamp(buf.col, 0, Math.max(0, (buf.lines[buf.row] || "").length - 1));
+          buf.modified = false;
+          buf.isNew = false;
+          oldToNew.set(i, kept.length);
+          kept.push(buf);
+        }
+      }
+      this.buffers = kept;
+      if (this.buffers.length === 0) {
+        this.activeBufIdx = -1;
+        this.winRoot = null;
+        this.activeWinId = null;
+      } else {
+        for (const w of this.getAllWindows()) {
+          if (oldToNew.has(w.bufIdx)) {
+            w.bufIdx = oldToNew.get(w.bufIdx);
+          } else {
+            w.bufIdx = 0;
+            w.row = 0;
+            w.col = 0;
+          }
+        }
+        const aw = this.activeWin();
+        this.activeBufIdx = aw ? aw.bufIdx : 0;
+      }
+      if (this.active) {
+        if (this.buffers.length === 0) {
+          this.openFile(this.vfs.HOME + "/README.md");
+        } else {
+          this.recomputeSearchMatches();
+          this.render();
+        }
+      }
+    }
+
+    populateNetrwBuffer(buf, dirPath) {
+      const cleanDir = dirPath === "/" ? "/" : dirPath.replace(/\/+$/, "");
+      const dispDir = this.vfs.displayPath(cleanDir);
+      const entries = this.vfs.listDir(cleanDir, this.netrwShowHidden) || [];
+
+      const lines = [
+        `" ============================================================================`,
+        `" Netrw Directory Listing                                        (netrw v171)`,
+        `"   ${dispDir === "~" ? "~/" : dispDir + "/"}`,
+        `" ============================================================================`,
+      ];
+      const netrwEntries = {};
+
+      if (cleanDir !== "/") {
+        netrwEntries[lines.length] = {
+          name: "../",
+          type: "parent",
+          path: this.vfs.parentDir(cleanDir),
+        };
+        lines.push("../");
+      }
+      netrwEntries[lines.length] = {
+        name: "./",
+        type: "self",
+        path: cleanDir,
+      };
+      lines.push("./");
+
+      for (const e of entries) {
+        const displayName = e.type === "dir" ? e.name + "/" : e.name;
+        netrwEntries[lines.length] = { ...e, displayName };
+        lines.push(displayName);
+      }
+
+      buf.path = cleanDir;
+      buf.netrwDir = cleanDir;
+      buf.isNetrw = true;
+      buf.readonly = true;
+      buf.modified = false;
+      buf.filetype = "netrw";
+      buf.lines = lines;
+      buf.netrwEntries = netrwEntries;
+    }
+
+    openNetrw(dirPath, highlightPath) {
+      const targetDir = this.vfs.isDir(dirPath)
+        ? dirPath
+        : this.vfs.parentDir(dirPath || this.vfs.HOME);
+
+      let idx = this.buffers.findIndex((b) => b.isNetrw && b.netrwDir === targetDir);
+      let buf;
+      if (idx >= 0) {
+        buf = this.buffers[idx];
+        this.populateNetrwBuffer(buf, targetDir);
+      } else {
+        buf = {
+          path: targetDir,
+          netrwDir: targetDir,
+          isNetrw: true,
+          lines: [],
+          netrwEntries: {},
+          row: 4,
+          col: 0,
+          desiredCol: 0,
+          modified: false,
+          readonly: true,
+          isNew: false,
+          filetype: "netrw",
+          undoStack: [],
+          redoStack: [],
+        };
+        this.populateNetrwBuffer(buf, targetDir);
+        this.buffers.push(buf);
+        idx = this.buffers.length - 1;
+      }
+
+      let targetRow = -1;
+      if (highlightPath) {
+        for (const [rStr, entry] of Object.entries(buf.netrwEntries)) {
+          if (entry.path === highlightPath && entry.type !== "parent" && entry.type !== "self") {
+            targetRow = parseInt(rStr, 10);
+            break;
+          }
+        }
+      }
+      if (targetRow < 0) {
+        const firstReal = Object.keys(buf.netrwEntries)
+          .map((n) => parseInt(n, 10))
+          .find((r) => buf.netrwEntries[r].type !== "parent" && buf.netrwEntries[r].type !== "self");
+        targetRow = firstReal !== undefined ? firstReal : Math.min(4, buf.lines.length - 1);
+      }
+      buf.row = this.clamp(targetRow, 0, buf.lines.length - 1);
+      buf.col = 0;
+      buf.desiredCol = 0;
+
+      this.attachBufToActiveWin(idx);
+      this.recomputeSearchMatches();
+      this.setMessage(`"${this.vfs.displayPath(targetDir)}/" [netrw]`, "is-muted");
+      this.render();
+      this.scrollCursorIntoView();
+    }
+
+    openNetrwForCurrent(splitDir) {
+      const cur = this.curBuf();
+      let dir = this.vfs.HOME;
+      let highlight = null;
+      if (cur) {
+        if (cur.isNetrw) {
+          dir = cur.netrwDir === "/" ? "/" : this.vfs.parentDir(cur.netrwDir);
+          highlight = cur.netrwDir;
+        } else if (cur.path && cur.path !== "[Help]") {
+          dir = this.vfs.parentDir(cur.path);
+          highlight = cur.path;
+        }
+      }
+      if (splitDir) {
+        this.splitWindow(splitDir);
+        this.openNetrw(dir, highlight);
+      } else {
+        this.pushJump();
+        this.openNetrw(dir, highlight);
+      }
+    }
+
+    activateNetrwLine(mode) {
+      const buf = this.curBuf();
+      if (!buf || !buf.isNetrw) return;
+      const entry = buf.netrwEntries && buf.netrwEntries[buf.row];
+      if (!entry) return;
+
+      if (entry.type === "self") {
+        this.openNetrw(buf.netrwDir);
+        return;
+      }
+      if (entry.type === "parent") {
+        if (mode === "v" || mode === "h") {
+          this.splitWindow(mode);
+          this.openNetrw(entry.path, buf.netrwDir);
+        } else {
+          this.openNetrw(entry.path, buf.netrwDir);
+        }
+        return;
+      }
+      if (entry.type === "dir") {
+        if (mode === "v" || mode === "h") {
+          this.splitWindow(mode);
+          this.openNetrw(entry.path);
+        } else {
+          this.pushJump();
+          this.openNetrw(entry.path);
+        }
+        return;
+      }
+      // File entry
+      if (mode === "v" || mode === "h") {
+        this.splitWindow(mode, entry.path);
+      } else {
+        this.pushJump();
+        this.openFile(entry.path);
+      }
+    }
+
     openFile(absPath, targetLine) {
-      const existingIdx = this.buffers.findIndex((b) => b.path === absPath);
+      if (this.vfs.isDir(absPath)) {
+        this.openNetrw(absPath);
+        return;
+      }
+
+      const existingIdx = this.buffers.findIndex((b) => !b.isNetrw && b.path === absPath);
       if (existingIdx >= 0) {
-        this.activeBufIdx = existingIdx;
-        const buf = this.curBuf();
+        const buf = this.buffers[existingIdx];
         if (typeof targetLine === "number") {
           buf.row = this.clamp(targetLine, 0, buf.lines.length - 1);
           buf.col = 0;
         }
+        this.attachBufToActiveWin(existingIdx);
         this.recomputeSearchMatches();
         this.render();
         this.scrollCursorIntoView();
@@ -497,7 +1075,7 @@
         redoStack: [],
       };
       this.buffers.push(buf);
-      this.activeBufIdx = this.buffers.length - 1;
+      this.attachBufToActiveWin(this.buffers.length - 1);
       this.recomputeSearchMatches();
       this.setMessage(
         exists
@@ -510,10 +1088,8 @@
     }
 
     openHelpBuffer() {
-      const idx = this.buffers.findIndex((b) => b.path === "[Help]");
-      if (idx >= 0) {
-        this.activeBufIdx = idx;
-      } else {
+      let idx = this.buffers.findIndex((b) => b.path === "[Help]");
+      if (idx < 0) {
         this.buffers.push({
           path: "[Help]",
           lines: HELP_CONTENT.split("\n"),
@@ -526,8 +1102,9 @@
           undoStack: [],
           redoStack: [],
         });
-        this.activeBufIdx = this.buffers.length - 1;
+        idx = this.buffers.length - 1;
       }
+      this.attachBufToActiveWin(idx);
       this.setMessage(`:help — press :bd or :q to close`, "is-info");
       this.render();
       this.scrollCursorIntoView();
@@ -678,12 +1255,24 @@
     currentLineTarget() {
       const buf = this.curBuf();
       if (!buf) return null;
+      if (buf.isNetrw) {
+        const entry = buf.netrwEntries && buf.netrwEntries[buf.row];
+        if (entry && entry.type === "file") {
+          return { type: "file", path: entry.path, line: 0 };
+        }
+        return null;
+      }
       const line = buf.lines[buf.row] || "";
       const tok = this.tokenUnderCursor(false);
       return this.vfs.resolveTarget(tok, line, buf.path);
     }
 
     execGotoDefinition(urlsOnly) {
+      const buf = this.curBuf();
+      if (buf && buf.isNetrw && !urlsOnly) {
+        this.activateNetrwLine("current");
+        return;
+      }
       const target = this.currentLineTarget();
       if (!target) {
         this.setMessage("E447: No file, symbol, or URL found on this line", "is-warn");
@@ -728,7 +1317,8 @@
       this.elHover.classList.remove("hidden");
 
       // Position near current cursor row
-      const curRowEl = this.elViewport.querySelector(".vim-line.current");
+      const activeWinEl = this.elViewport.querySelector(".vim-win.is-active");
+      const curRowEl = (activeWinEl || this.elViewport).querySelector(".vim-line.current");
       if (curRowEl) {
         const vpRect = this.elViewport.getBoundingClientRect();
         const rowRect = curRowEl.getBoundingClientRect();
@@ -736,8 +1326,9 @@
         if (top + 180 > vpRect.height) {
           top = Math.max(8, rowRect.top - vpRect.top - 180);
         }
+        const left = Math.max(16, Math.min(rowRect.left - vpRect.left + 48, vpRect.width - 340));
         this.elHover.style.top = top + "px";
-        this.elHover.style.left = "66px";
+        this.elHover.style.left = left + "px";
       }
       this.hoverOpen = true;
     }
@@ -746,109 +1337,6 @@
       if (this.hoverOpen) {
         this.elHover.classList.add("hidden");
         this.hoverOpen = false;
-      }
-    }
-
-    // ---- File Tree (:Ex / Space+e) ----
-    toggleTree() {
-      this.treeOpen = !this.treeOpen;
-      this.elTree.classList.toggle("hidden", !this.treeOpen);
-      this.treeFocused = this.treeOpen;
-      if (this.treeOpen) {
-        this.buildTreeItems();
-        const cur = this.curBuf();
-        if (cur) {
-          const idx = this.treeItems.findIndex((it) => it.path === cur.path);
-          if (idx >= 0) this.treeIdx = idx;
-        }
-        this.renderTree();
-      }
-    }
-
-    buildTreeItems() {
-      const items = [];
-      const walk = (dirPath, depth) => {
-        const entries = this.vfs.listDir(dirPath, true) || [];
-        for (const e of entries) {
-          items.push({ ...e, depth });
-          if (e.type === "dir" && this.treeExpanded.has(e.path)) {
-            walk(e.path, depth + 1);
-          }
-        }
-      };
-      walk(this.vfs.HOME, 0);
-      this.treeItems = items;
-      this.treeIdx = this.clamp(this.treeIdx, 0, Math.max(0, items.length - 1));
-    }
-
-    renderTree() {
-      if (!this.treeOpen) return;
-      this.elTree.classList.toggle("focused", this.treeFocused);
-      const curPath = this.curBuf()?.path;
-      let html = `<div class="vim-tree-title"><span>EXPLORER ~</span><span>j/k · ⏎ · q</span></div>`;
-      this.treeItems.forEach((it, idx) => {
-        const indent = "&nbsp;".repeat(it.depth * 2);
-        const icon =
-          it.type === "dir" ? (this.treeExpanded.has(it.path) ? "▾ " : "▸ ") : "  ";
-        const cls = [
-          "vim-tree-item",
-          it.type === "dir" ? "is-dir" : "",
-          idx === this.treeIdx && this.treeFocused ? "selected" : "",
-          it.path === curPath ? "is-current" : "",
-        ]
-          .filter(Boolean)
-          .join(" ");
-        html += `<div class="${cls}" data-tree-idx="${idx}">${indent}${icon}${escapeHtml(it.name)}</div>`;
-      });
-      this.elTree.innerHTML = html;
-
-      this.elTree.querySelectorAll(".vim-tree-item").forEach((el) => {
-        el.addEventListener("click", () => {
-          const idx = parseInt(el.dataset.treeIdx, 10);
-          this.treeIdx = idx;
-          this.activateTreeItem();
-        });
-      });
-    }
-
-    activateTreeItem() {
-      const it = this.treeItems[this.treeIdx];
-      if (!it) return;
-      if (it.type === "dir") {
-        if (this.treeExpanded.has(it.path)) this.treeExpanded.delete(it.path);
-        else this.treeExpanded.add(it.path);
-        this.buildTreeItems();
-        this.renderTree();
-      } else {
-        this.pushJump();
-        this.openFile(it.path);
-        this.treeFocused = false;
-        this.renderTree();
-      }
-    }
-
-    handleTreeKey(e) {
-      const k = e.key;
-      if (k === "j" || k === "ArrowDown") {
-        this.treeIdx = this.clamp(this.treeIdx + 1, 0, Math.max(0, this.treeItems.length - 1));
-        this.renderTree();
-      } else if (k === "k" || k === "ArrowUp") {
-        this.treeIdx = this.clamp(this.treeIdx - 1, 0, Math.max(0, this.treeItems.length - 1));
-        this.renderTree();
-      } else if (k === "Enter" || k === "l" || k === "o") {
-        this.activateTreeItem();
-      } else if (k === "h") {
-        const it = this.treeItems[this.treeIdx];
-        if (it && it.type === "dir") {
-          this.treeExpanded.delete(it.path);
-          this.buildTreeItems();
-          this.renderTree();
-        }
-      } else if (k === "q" || k === "Escape") {
-        this.toggleTree();
-      } else if (e.ctrlKey && k === "w") {
-        this.treeFocused = false;
-        this.renderTree();
       }
     }
 
@@ -1013,12 +1501,6 @@
 
       // Allow browser copy/refresh shortcuts with Meta (Cmd on macOS)
       if (e.metaKey) return false;
-
-      if (this.treeFocused) {
-        e.preventDefault();
-        this.handleTreeKey(e);
-        return true;
-      }
 
       if (this.mode === "COMMAND") {
         e.preventDefault();
@@ -1186,6 +1668,18 @@
 
       // Ctrl shortcuts
       if (e.ctrlKey) {
+        // Pending Ctrl-w accepts Ctrl-w Ctrl-w, Ctrl-w Ctrl-h/j/k/l/v/s/q/o/p
+        if (this.pendingPrefix === "C-w") {
+          this.clearPending();
+          this.handleWinCmd(k);
+          return;
+        }
+        if (k === "w") {
+          this.clearPending();
+          this.pendingPrefix = "C-w";
+          this.render();
+          return;
+        }
         this.clearPending();
         if (k === "o") {
           this.jumpBack();
@@ -1202,6 +1696,14 @@
         }
         if (k === "p") {
           this.openTelescope();
+          return;
+        }
+        if (k === "l") {
+          if (buf.isNetrw) {
+            this.openNetrw(buf.netrwDir);
+          } else {
+            this.render();
+          }
           return;
         }
         if (k === "d" || k === "f") {
@@ -1229,6 +1731,13 @@
 
       // Ignore bare modifiers
       if (k === "Shift" || k === "Control" || k === "Alt" || k === "Meta") return;
+
+      // Pending Ctrl-w window command
+      if (this.pendingPrefix === "C-w") {
+        this.clearPending();
+        this.handleWinCmd(k);
+        return;
+      }
 
       // Handle pending single-char prefixes (f/F/t/T/r)
       if (["f", "F", "t", "T"].includes(this.pendingPrefix)) {
@@ -1317,6 +1826,17 @@
           this.switchBuffer(-1);
           return;
         }
+        if (k === "h" && buf.isNetrw) {
+          this.clearPending();
+          this.netrwShowHidden = !this.netrwShowHidden;
+          this.openNetrw(buf.netrwDir);
+          this.setMessage(
+            `netrw: ${this.netrwShowHidden ? "showing" : "hiding"} dotfiles`,
+            "is-muted"
+          );
+          this.render();
+          return;
+        }
         if (k === "?") {
           this.clearPending();
           this.openWhichKey();
@@ -1357,7 +1877,7 @@
         }
         this.clearPending();
         if (k === "e") {
-          this.toggleTree();
+          this.openNetrwForCurrent(null);
         } else if (k === "?") {
           this.openWhichKey();
         } else if (k === "h") {
@@ -1457,6 +1977,36 @@
         this.cmdHistIdx = this.cmdHistory.length;
         this.render();
         return;
+      }
+
+      // Netrw shortcuts & universal '-' (parent directory / netrw)
+      if (!this.operator && !isVisual && k === "-") {
+        this.clearPending();
+        this.openNetrwForCurrent(null);
+        return;
+      }
+
+      if (!this.operator && !isVisual && buf.isNetrw) {
+        if (k === "Enter") {
+          this.clearPending();
+          this.activateNetrwLine("current");
+          return;
+        }
+        if (k === "v") {
+          this.clearPending();
+          this.activateNetrwLine("v");
+          return;
+        }
+        if (k === "o") {
+          this.clearPending();
+          this.activateNetrwLine("h");
+          return;
+        }
+        if (k === "R") {
+          this.clearPending();
+          this.openNetrw(buf.netrwDir);
+          return;
+        }
       }
 
       // Enter on a jumpable line jumps (super ergonomic!)
@@ -2402,8 +2952,55 @@
         this.openHelpBuffer();
         return;
       }
-      if (name === "Ex" || name === "Explore" || name === "NvimTreeToggle") {
-        this.toggleTree();
+      if (name === "Ex" || name === "Explore" || name === "E") {
+        if (arg) {
+          this.pushJump();
+          const cur = this.curBuf();
+          const baseDir = cur && cur.path && cur.path !== "[Help]"
+            ? (cur.isNetrw ? cur.netrwDir : this.vfs.parentDir(cur.path))
+            : this.vfs.HOME;
+          this.openNetrw(this.vfs.normalizePath(arg, baseDir));
+        } else {
+          this.openNetrwForCurrent(null);
+        }
+        return;
+      }
+      if (name === "Vex" || name === "Vexplore") {
+        if (arg) {
+          const cur = this.curBuf();
+          const baseDir = cur && cur.path && cur.path !== "[Help]"
+            ? (cur.isNetrw ? cur.netrwDir : this.vfs.parentDir(cur.path))
+            : this.vfs.HOME;
+          this.splitWindow("v", this.vfs.normalizePath(arg, baseDir));
+        } else {
+          this.openNetrwForCurrent("v");
+        }
+        return;
+      }
+      if (name === "Sex" || name === "Sexplore") {
+        if (arg) {
+          const cur = this.curBuf();
+          const baseDir = cur && cur.path && cur.path !== "[Help]"
+            ? (cur.isNetrw ? cur.netrwDir : this.vfs.parentDir(cur.path))
+            : this.vfs.HOME;
+          this.splitWindow("h", this.vfs.normalizePath(arg, baseDir));
+        } else {
+          this.openNetrwForCurrent("h");
+        }
+        return;
+      }
+      if (name === "vsp" || name === "vsplit") {
+        const target = arg ? this.vfs.normalizePath(arg, this.vfs.HOME) : null;
+        this.splitWindow("v", target);
+        return;
+      }
+      if (name === "sp" || name === "split") {
+        const target = arg ? this.vfs.normalizePath(arg, this.vfs.HOME) : null;
+        this.splitWindow("h", target);
+        return;
+      }
+      if (name === "on" || name === "only") {
+        this.onlyWindow();
         return;
       }
       if (name === "Telescope" || name === "Files") {
@@ -2475,9 +3072,9 @@
         `"${this.vfs.displayPath(targetPath)}" ${buf.lines.length}L, ${content.length}B written`,
         "is-info"
       );
-      if (this.treeOpen) {
-        this.buildTreeItems();
-        this.renderTree();
+      // Refresh any open netrw buffers in case a new file was written
+      for (const b of this.buffers) {
+        if (b.isNetrw) this.populateNetrwBuffer(b, b.netrwDir);
       }
       return true;
     }
@@ -2489,13 +3086,27 @@
         this.setMessage("E37: No write since last change (add ! to override)", "is-error");
         return;
       }
-      this.buffers.splice(this.activeBufIdx, 1);
+      const removedIdx = this.activeBufIdx;
+      this.buffers.splice(removedIdx, 1);
       if (this.buffers.length === 0) {
         this.activeBufIdx = -1;
+        this.winRoot = null;
+        this.activeWinId = null;
         if (this.cb.onExitToShell) this.cb.onExitToShell();
         return;
       }
-      this.activeBufIdx = Math.max(0, this.activeBufIdx - 1);
+      const fallbackIdx = Math.max(0, removedIdx - 1);
+      for (const w of this.getAllWindows()) {
+        if (w.bufIdx === removedIdx) {
+          w.bufIdx = fallbackIdx;
+          w.row = 0;
+          w.col = 0;
+        } else if (w.bufIdx > removedIdx) {
+          w.bufIdx--;
+        }
+      }
+      const aw = this.activeWin();
+      this.activeBufIdx = aw ? aw.bufIdx : fallbackIdx;
       this.recomputeSearchMatches();
       this.render();
     }
@@ -2509,7 +3120,15 @@
         }
         this.buffers = [];
         this.activeBufIdx = -1;
+        this.winRoot = null;
+        this.activeWinId = null;
+        this.prevWinId = null;
         if (this.cb.onExitToShell) this.cb.onExitToShell();
+        return;
+      }
+      // If multiple split windows are open, :q closes only the active split window
+      if (this.getAllWindows().length > 1) {
+        this.closeWindow(this.activeWinId, force);
         return;
       }
       const buf = this.curBuf();
@@ -2517,18 +3136,18 @@
         this.setMessage("E37: No write since last change (add ! to override)", "is-error");
         return;
       }
-      if (this.buffers.length > 1) {
-        this.closeCurrentBuffer(true);
-      } else {
-        this.buffers = [];
-        this.activeBufIdx = -1;
-        if (this.cb.onExitToShell) this.cb.onExitToShell();
-      }
+      this.buffers = [];
+      this.activeBufIdx = -1;
+      this.winRoot = null;
+      this.activeWinId = null;
+      this.prevWinId = null;
+      if (this.cb.onExitToShell) this.cb.onExitToShell();
     }
 
     switchBuffer(delta) {
       if (this.buffers.length <= 1) return;
-      this.activeBufIdx = (this.activeBufIdx + delta + this.buffers.length) % this.buffers.length;
+      const nextIdx = (this.activeBufIdx + delta + this.buffers.length) % this.buffers.length;
+      this.attachBufToActiveWin(nextIdx);
       this.recomputeSearchMatches();
       this.render();
       this.scrollCursorIntoView();
@@ -2618,10 +3237,15 @@
     }
 
     // ---- Scrolling ----
+    activeWinBodyEl() {
+      return this.elViewport.querySelector(".vim-win.is-active > .vim-win-body");
+    }
+
     scrollCursorIntoView() {
-      const curEl = this.elViewport.querySelector(".vim-line.current");
+      const vp = this.activeWinBodyEl();
+      if (!vp) return;
+      const curEl = vp.querySelector(".vim-line.current");
       if (!curEl) return;
-      const vp = this.elViewport;
       const top = curEl.offsetTop;
       const bottom = top + curEl.offsetHeight;
       const pad = 44;
@@ -2630,12 +3254,15 @@
       } else if (bottom + pad > vp.scrollTop + vp.clientHeight) {
         vp.scrollTop = bottom + pad - vp.clientHeight;
       }
+      const aw = this.activeWin();
+      if (aw) aw.scrollTop = vp.scrollTop;
     }
 
     scrollCursorAlign(kind) {
-      const curEl = this.elViewport.querySelector(".vim-line.current");
+      const vp = this.activeWinBodyEl();
+      if (!vp) return;
+      const curEl = vp.querySelector(".vim-line.current");
       if (!curEl) return;
-      const vp = this.elViewport;
       if (kind === "z") {
         vp.scrollTop = Math.max(0, curEl.offsetTop - vp.clientHeight / 2);
       } else if (kind === "t") {
@@ -2643,6 +3270,8 @@
       } else if (kind === "b") {
         vp.scrollTop = Math.max(0, curEl.offsetTop - vp.clientHeight + 36);
       }
+      const aw = this.activeWin();
+      if (aw) aw.scrollTop = vp.scrollTop;
     }
 
     // ---- Rendering ----
@@ -2651,22 +3280,26 @@
       const buf = this.curBuf();
       if (!buf) return;
 
+      this.syncActiveWinCursorFromBuf();
       this.renderBufferline();
-      this.renderViewport(buf);
+      this.renderViewport();
       this.renderStatusline(buf);
       this.renderCmdline();
-      if (this.treeOpen) this.renderTree();
     }
 
     renderBufferline() {
       let html = "";
       this.buffers.forEach((b, i) => {
-        const name = b.path === "[Help]" ? "[Help]" : b.path.split("/").pop();
+        const name = b.path === "[Help]"
+          ? "[Help]"
+          : b.isNetrw
+          ? (this.vfs.displayPath(b.netrwDir) === "~" ? "~/" : b.netrwDir.split("/").pop() + "/")
+          : b.path.split("/").pop();
         const active = i === this.activeBufIdx ? "active" : "";
         const mod = b.modified ? `<span class="vim-tab-mod">●</span>` : "";
         html +=
           `<div class="vim-tab ${active}" data-bidx="${i}">` +
-          `<span class="vim-tab-icon">◈</span>` +
+          `<span class="vim-tab-icon">${b.isNetrw ? "▤" : "◈"}</span>` +
           `<span>${escapeHtml(name)}</span>${mod}` +
           `<span class="vim-tab-close" data-bclose="${i}" title="Close buffer">×</span>` +
           `</div>`;
@@ -2674,7 +3307,7 @@
 
       html +=
         `<div class="vim-bufferline-right">` +
-        `<button type="button" class="vim-bufferline-btn" data-act="tree" title="Toggle Explorer (Space+e)">Explorer</button>` +
+        `<button type="button" class="vim-bufferline-btn" data-act="netrw" title="Netrw (:Ex / -)">:Ex</button>` +
         `<button type="button" class="vim-bufferline-btn" data-act="find" title="Telescope (Space+ff)">Find</button>` +
         `<button type="button" class="vim-bufferline-btn" data-act="help" title="Keybindings (Space+?)">Keys</button>` +
         `</div>`;
@@ -2685,11 +3318,11 @@
         tab.addEventListener("click", (e) => {
           if (e.target.dataset.bclose !== undefined) {
             const idx = parseInt(e.target.dataset.bclose, 10);
-            this.activeBufIdx = idx;
+            this.attachBufToActiveWin(idx);
             this.closeCurrentBuffer(false);
             return;
           }
-          this.activeBufIdx = parseInt(tab.dataset.bidx, 10);
+          this.attachBufToActiveWin(parseInt(tab.dataset.bidx, 10));
           this.recomputeSearchMatches();
           this.render();
         });
@@ -2698,14 +3331,82 @@
       this.elBufferline.querySelectorAll(".vim-bufferline-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           const act = btn.dataset.act;
-          if (act === "tree") this.toggleTree();
+          if (act === "netrw") this.openNetrwForCurrent(null);
           if (act === "find") this.openTelescope();
           if (act === "help") this.openWhichKey();
         });
       });
     }
 
-    renderViewport(buf) {
+    renderWindowNodeHtml(node, multiWin, visRange, isVLine, searchByRow) {
+      if (!node) return "";
+      if (node.type === "split") {
+        const cls = node.dir === "v" ? "vim-split is-v" : "vim-split is-h";
+        const childrenHtml = node.children
+          .map((ch) => this.renderWindowNodeHtml(ch, multiWin, visRange, isVLine, searchByRow))
+          .join("");
+        return `<div class="${cls}">${childrenHtml}</div>`;
+      }
+
+      const buf = this.buffers[node.bufIdx];
+      if (!buf) return "";
+      const isActive = node.id === this.activeWinId;
+      const curRow = isActive ? buf.row : this.clamp(node.row || 0, 0, Math.max(0, buf.lines.length - 1));
+      const curCol = isActive ? buf.col : this.clamp(node.col || 0, 0, Math.max(0, (buf.lines[curRow] || "").length - 1));
+
+      const parts = [];
+      for (let r = 0; r < buf.lines.length; r++) {
+        const isCurRow = r === curRow;
+        const lineText = buf.lines[r];
+
+        let gutterHtml = "";
+        if (this.opts.number || this.opts.relativenumber) {
+          const num =
+            this.opts.relativenumber && !isCurRow ? Math.abs(r - curRow) : r + 1;
+          gutterHtml = `<span class="vim-gutter">${num}</span>`;
+        }
+
+        const codeHtml = this.renderLineCode(
+          lineText,
+          r,
+          buf,
+          isCurRow,
+          curCol,
+          isActive,
+          isActive ? visRange : null,
+          isVLine,
+          isActive ? searchByRow.get(r) : null
+        );
+
+        parts.push(
+          `<div class="vim-line${isCurRow && isActive ? " current" : ""}" data-row="${r}">${gutterHtml}<span class="vim-code">${codeHtml}</span></div>`
+        );
+      }
+
+      const padTildes = Math.max(4, 18 - buf.lines.length);
+      for (let i = 0; i < padTildes; i++) {
+        parts.push(
+          `<div class="vim-line"><span class="vim-gutter tilde">~</span><span class="vim-code"></span></div>`
+        );
+      }
+
+      let winbarHtml = "";
+      if (multiWin) {
+        const label =
+          buf.path === "[Help]"
+            ? "[Help]"
+            : buf.isNetrw
+            ? this.vfs.displayPath(buf.netrwDir) + "/"
+            : this.vfs.displayPath(buf.path);
+        const mod = buf.modified ? " [+]" : "";
+        winbarHtml = `<div class="vim-winbar"><span>${escapeHtml(label + mod)}</span><span>${isActive ? "●" : ""}</span></div>`;
+      }
+
+      return `<div class="vim-win${isActive ? " is-active" : ""}" data-win-id="${node.id}">${winbarHtml}<div class="vim-win-body">${parts.join("")}</div></div>`;
+    }
+
+    renderViewport() {
+      this.saveAllWindowScrolls();
       const visRange =
         this.mode === "VISUAL" || this.mode === "V-LINE" ? this.getVisualRange() : null;
       const isVLine = this.mode === "V-LINE";
@@ -2719,50 +3420,31 @@
         });
       }
 
-      const parts = [];
-      for (let r = 0; r < buf.lines.length; r++) {
-        const isCurRow = r === buf.row;
-        const lineText = buf.lines[r];
+      const wins = this.getAllWindows();
+      const multiWin = wins.length > 1;
+      this.elViewport.innerHTML = this.renderWindowNodeHtml(
+        this.winRoot,
+        multiWin,
+        visRange,
+        isVLine,
+        searchByRow
+      );
 
-        // Gutter number
-        let gutterHtml = "";
-        if (this.opts.number || this.opts.relativenumber) {
-          const num =
-            this.opts.relativenumber && !isCurRow ? Math.abs(r - buf.row) : r + 1;
-          gutterHtml = `<span class="vim-gutter">${num}</span>`;
-        }
-
-        const codeHtml = this.renderLineCode(
-          lineText,
-          r,
-          buf,
-          isCurRow,
-          visRange,
-          isVLine,
-          searchByRow.get(r)
-        );
-
-        parts.push(
-          `<div class="vim-line${isCurRow ? " current" : ""}" data-row="${r}">${gutterHtml}<span class="vim-code">${codeHtml}</span></div>`
-        );
-      }
-
-      // Authentic Vim tilde lines below EOF
-      const padTildes = Math.max(4, 18 - buf.lines.length);
-      for (let i = 0; i < padTildes; i++) {
-        parts.push(
-          `<div class="vim-line"><span class="vim-gutter tilde">~</span><span class="vim-code"></span></div>`
-        );
-      }
-
-      this.elViewport.innerHTML = parts.join("");
+      // Restore per-window scroll positions
+      const winMap = new Map(wins.map((w) => [w.id, w]));
+      this.elViewport.querySelectorAll(".vim-win[data-win-id]").forEach((el) => {
+        const id = parseInt(el.dataset.winId, 10);
+        const body = el.querySelector(".vim-win-body");
+        const w = winMap.get(id);
+        if (w && body) body.scrollTop = w.scrollTop || 0;
+      });
     }
 
-    renderLineCode(lineText, row, buf, isCurRow, visRange, isVLine, rowMatches) {
+    renderLineCode(lineText, row, buf, isCurRow, curCol, isActiveWin, visRange, isVLine, rowMatches) {
       const len = lineText.length;
       const baseCls = tokenizeLineClasses(lineText, buf.filetype);
-      const needsExtraSlot = isCurRow && (len === 0 || (this.mode === "INSERT" && buf.col >= len) || (this.mode === "REPLACE" && buf.col >= len));
-      const total = needsExtraSlot ? Math.max(len, buf.col + 1) : Math.max(len, 1);
+      const needsExtraSlot = isActiveWin && isCurRow && (len === 0 || (this.mode === "INSERT" && curCol >= len) || (this.mode === "REPLACE" && curCol >= len));
+      const total = needsExtraSlot ? Math.max(len, curCol + 1) : Math.max(len, 1);
 
       const chars = [];
       const clsArr = [];
@@ -2798,8 +3480,8 @@
           if (inVis) cls = (cls ? cls + " " : "") + "v-visual";
         }
 
-        // Cursor overlay
-        if (isCurRow && c === buf.col && !this.treeFocused) {
+        // Cursor overlay (active window only)
+        if (isActiveWin && isCurRow && c === curCol) {
           const curClass =
             this.mode === "INSERT"
               ? "v-cur-insert"
@@ -2845,7 +3527,13 @@
           ? "Bot"
           : Math.round(((buf.row + 1) / buf.lines.length) * 100) + "%";
 
-      const showcmd = `${this.countStr}${this.operator}${this.pendingPrefix === " " ? "<Spc>" : this.pendingPrefix}`;
+      const prefDisp =
+        this.pendingPrefix === " "
+          ? "<Spc>"
+          : this.pendingPrefix === "C-w"
+          ? "^W"
+          : this.pendingPrefix;
+      const showcmd = `${this.countStr}${this.operator}${prefDisp}`;
 
       // Live LSP-like gd hint badge!
       let gdBadge = "";
@@ -2863,13 +3551,22 @@
       }
 
       const fileDisp =
-        (buf.path === "[Help]" ? "[Help]" : this.vfs.displayPath(buf.path)) +
+        (buf.path === "[Help]"
+          ? "[Help]"
+          : buf.isNetrw
+          ? this.vfs.displayPath(buf.netrwDir) + "/"
+          : this.vfs.displayPath(buf.path)) +
         (buf.modified ? " [+]" : "") +
         (buf.readonly ? " [RO]" : "");
 
+      const branchLabel =
+        typeof this.vfs.getBranchLabel === "function"
+          ? this.vfs.getBranchLabel()
+          : "master";
+
       this.elStatusline.innerHTML =
         `<span class="sl-mode ${modeClassMap[this.mode] || ""}">${this.mode}</span>` +
-        `<span class="sl-branch">⎇ main</span>` +
+        `<span class="sl-branch">⎇ ${escapeHtml(branchLabel)}</span>` +
         `<span class="sl-file">${escapeHtml(fileDisp)}</span>` +
         gdBadge +
         `<span class="sl-spacer"></span>` +
