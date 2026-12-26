@@ -96,6 +96,8 @@
     registerSym("research", { type: "file", path: HOME + "/lab/research.md" });
     registerSym("experience", { type: "file", path: HOME + "/lab/experience.md" });
     registerSym("talks", { type: "file", path: HOME + "/lab/talks.md" });
+    registerSym("media", { type: "file", path: HOME + "/lab/media.md" });
+    registerSym("press", { type: "file", path: HOME + "/lab/media.md" });
     registerSym("fellowships", { type: "file", path: HOME + "/cv.md", line: 45 });
     registerSym("service", { type: "file", path: HOME + "/cv.md", line: 53 });
     registerSym("init.lua", { type: "file", path: HOME + "/.config/nvim/init.lua" });
@@ -132,6 +134,7 @@
       `  lab/research.md`,
       `  lab/experience.md`,
       `  lab/talks.md`,
+      `  lab/media.md`,
       `  links.toml`,
       ``,
       ...(featuredLines.length
@@ -251,6 +254,7 @@
       `  -> papers/INDEX.md`,
       `  -> papers/domestic.md`,
       `  -> lab/talks.md`,
+      `  -> lab/media.md`,
       `  -> links.toml`,
       ``,
     ].join("\n");
@@ -374,6 +378,17 @@
       ``,
       `  * Scalable Diffusion Models with Transformers`,
       `    https://speakerdeck.com/keio_smilab/journal-club-scalable-diffusion-models-with-transformers`,
+      ``,
+    ].join("\n");
+
+    files[HOME + "/lab/media.md"] = [
+      `# Media Coverage`,
+      ``,
+      `  * 2026-11-10 · Nikkei Robotics (日経Robotics)`,
+      `    "画素の動き情報をヒントにロボ行動生成の性能向上、慶大がFlow Matchingの新応用"`,
+      `    Featured: Flow as Flow, MoFlo, and NarrativeFlow`,
+      `    https://xtech.nikkei.com/atcl/nxt/mag/rob/18/012600001/00200/`,
+      `    -> papers/senoCoRL26.md  papers/yashimaCoRL26.md  papers/kobayashiACCV26.md`,
       ``,
     ].join("\n");
 

@@ -101,6 +101,11 @@ My research focuses on robot learning, aiming to develop general-purpose policie
   <li><i>Scalable Diffusion Models with Transformers</i>. <a href="https://speakerdeck.com/keio_smilab/journal-club-scalable-diffusion-models-with-transformers">[slides]</a></li>
 </ul>
 
+<h2 id="media">Media</h2>
+<ul>
+  <li><b>Nikkei Robotics (日経Robotics)</b>: &ldquo;画素の動き情報をヒントにロボ行動生成の性能向上、慶大がFlow Matchingの新応用&rdquo; (featuring <i>Flow as Flow</i>, <i>MoFlo</i>, and <i>NarrativeFlow</i>). Nov. 10, 2026. <a href="https://xtech.nikkei.com/atcl/nxt/mag/rob/18/012600001/00200/">[article]</a></li>
+</ul>
+
 <h2 id="service">Academic Service</h2>
 
 <h3>Workshop Organizer</h3>
